@@ -12,8 +12,8 @@
 <link rel="stylesheet" href="/fonts/landing.css">
 <style>
 :root,:root[data-theme]{color-scheme:light;
---bg:#ffffff;--soft:#faf6f3;--ink:#1f1b24;--mute:#6b6572;--line:#ece6ea;
---rose:#c4486a;--rose-d:#a83a59;--pink:#fbe4ea;--sky:#e3eefa;--butter:#fbf1cf;--mint:#e0f2e8;--lilac:#ece7f8}
+--bg:#fffdf9;--soft:#f7eedf;--ink:#12333a;--mute:#56686b;--line:#ece2d2;
+--rose:#0b7285;--rose-d:#085b6a;--coral:#f26b4f;--pink:#ffe3d8;--sky:#d5f0f0;--butter:#fbefd6;--mint:#dff0e2;--lilac:#fde8e1}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:76px}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
@@ -46,6 +46,11 @@ nav .links a:hover{color:var(--ink)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 24px;border-radius:999px;border:0;background:var(--rose);color:#fff!important;font:500 16px Roboto,system-ui,sans-serif;text-decoration:none;cursor:pointer;white-space:nowrap;transition:background .15s}
 .btn:hover{background:var(--rose-d)}
 .btn:disabled{opacity:.6;cursor:wait}
+.btn.ghost{background:transparent;color:var(--ink)!important;border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--soft)}
+.ctas{display:flex;gap:12px;flex-wrap:wrap}
+.go{display:grid;gap:14px;justify-items:start}
+.go .btn{min-width:220px}
 .btn.sm{min-height:40px;padding:0 18px;font-size:15px}
 
 /* hero */
@@ -62,7 +67,11 @@ nav .links a:hover{color:var(--ink)}
 @media(max-width:460px){.inline{flex-direction:column;border-radius:18px}.inline input{min-height:52px}}
 
 /* product mock */
-.stage{position:relative;background:linear-gradient(160deg,var(--pink),var(--lilac) 55%,var(--sky));border-radius:28px;padding:clamp(24px,4vw,44px);aspect-ratio:1/1.02;display:flex;align-items:center;justify-content:center}
+.stage{position:relative;border-radius:28px;overflow:hidden;padding:clamp(56px,8vw,96px) clamp(32px,6vw,72px) clamp(72px,9vw,110px);display:flex;align-items:center;justify-content:center;background:#bfe9ea}
+.stage .scene{position:absolute;inset:0;width:100%;height:100%}
+.stage .app{position:relative;max-width:340px}
+.wave{display:block;width:100%;height:clamp(24px,4vw,48px);margin-bottom:-1px}
+h1 em{font-style:normal;color:var(--coral)}
 .app{width:100%;max-width:420px;background:#fff;border-radius:20px;box-shadow:0 30px 60px -24px rgba(60,40,70,.35);overflow:hidden}
 .app .bar{display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid var(--line)}
 .app .bar b{font-size:16px}
@@ -88,13 +97,13 @@ nav .links a:hover{color:var(--ink)}
 /* pricing */
 .plans{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;align-items:stretch}
 .plan{border:1px solid var(--line);border-radius:20px;padding:28px;display:flex;flex-direction:column;background:#fff}
-.plan.hi{border:2px solid var(--rose);box-shadow:0 24px 48px -28px rgba(196,72,106,.5);position:relative}
-.plan .tag{position:absolute;top:-13px;left:28px;background:var(--rose);color:#fff;font-size:12px;font-weight:500;padding:4px 12px;border-radius:99px}
+.plan.hi{border:2px solid var(--rose);box-shadow:0 24px 48px -28px rgba(11,114,133,.5);position:relative}
+.plan .tag{position:absolute;top:-13px;left:28px;background:var(--coral);color:#fff;font-size:12px;font-weight:500;padding:4px 12px;border-radius:99px}
 .plan .price{font-size:36px;font-weight:700;letter-spacing:-.03em;margin:14px 0 2px}
 .plan .per{color:var(--mute);font-size:14px;min-height:2.6em}
 .plan ul{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:10px;font-size:15px;border-top:1px solid var(--line);padding-top:20px}
 .plan li{display:flex;gap:10px}
-.plan li::before{content:"";flex:none;width:16px;height:16px;margin-top:3px;border-radius:50%;background:var(--pink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2l2.2 2.2 4.8-4.8' fill='none' stroke='%23c4486a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat}
+.plan li::before{content:"";flex:none;width:16px;height:16px;margin-top:3px;border-radius:50%;background:var(--pink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2l2.2 2.2 4.8-4.8' fill='none' stroke='%230b7285' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat}
 .fine{text-align:center;font-size:14px;color:var(--mute);margin-top:12px}
 .cur{display:flex;justify-content:center;gap:6px;margin-top:28px}
 .cur button{font:500 14px Roboto,system-ui,sans-serif;min-height:40px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:#fff;color:var(--mute);cursor:pointer}
@@ -103,20 +112,21 @@ nav .links a:hover{color:var(--ink)}
 @media(max-width:560px){.plans{grid-template-columns:minmax(0,1fr)}}
 
 /* join */
-.join{background:var(--ink);color:#fff;border-radius:28px;padding:clamp(36px,6vw,72px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(32px,5vw,64px);align-items:center}
+.join{background:linear-gradient(160deg,#0b6475,#0a4552);color:#fff;border-radius:28px;padding:clamp(36px,6vw,72px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(32px,5vw,64px);align-items:center}
 .join h2{color:#fff}
-.join>div>p{color:#c9c3cf;font-size:19px;margin-top:14px}
+.join>div>p{color:#cde7ea;font-size:19px;margin-top:14px}
 .join form{display:grid;gap:14px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
-.join label span{display:block;font-size:13px;color:#b5aebb;margin-bottom:6px}
-.join input,.join select{width:100%;min-height:50px;border-radius:12px;border:1px solid #3a3441;background:#2a2530;color:#fff;font:16px Roboto,system-ui,sans-serif;padding:0 14px}
-.join select{appearance:none;background:#2a2530 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23b5aebb' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 14px center}
-.join input:focus,.join select:focus{outline:none;border-color:var(--rose)}
+.join label span{display:block;font-size:13px;color:#b7d9dd;margin-bottom:6px}
+.join input,.join select{width:100%;min-height:50px;border-radius:12px;border:1px solid #2d7684;background:#0d5664;color:#fff;font:16px Roboto,system-ui,sans-serif;padding:0 14px}
+.join select{appearance:none;background:#0d5664 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23b5aebb' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 14px center}
+.join input:focus,.join select:focus{outline:none;border-color:#ffd2c4}
+.join .btn{background:var(--coral)}.join .btn:hover{background:#dc5a3f}
 .join .btn{width:100%;min-height:52px;margin-top:4px}
-.join .small{font-size:13px;color:#9d96a3}
-.join .small a{color:#d9d3de}
+.join .small{font-size:13px;color:#a9cfd4}
+.join .small a{color:#fff}
 .done{font-size:19px;font-weight:500;padding:18px 20px;border-radius:14px;background:var(--mint);color:#1f4a33;max-width:480px}
-.join .done{background:#2a2530;color:#fff;max-width:none}
+.join .done{background:#0d5664;color:#fff;max-width:none}
 .err{color:#e5627f;font-size:14px;font-weight:500;margin-top:8px}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 @media(max-width:900px){.join{grid-template-columns:minmax(0,1fr)}}
@@ -142,29 +152,40 @@ footer a:hover{color:var(--ink)}
 
 <nav>
   <div class="wrap">
-    <a class="brand" href="#top"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#fbe4ea"/><g transform="rotate(-35 20 20)"><rect x="15.5" y="7" width="9" height="20" rx="2" fill="#c4486a"/><rect x="15.5" y="12" width="9" height="3" fill="#f3c23a"/><path d="M15.5 27h9l-4.5 7z" fill="#e9a3b4"/></g></svg>Crayons on the Wall</a>
+    <a class="brand" href="#top"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#d5f0f0"/><g transform="rotate(-35 20 20)"><rect x="15.5" y="7" width="9" height="20" rx="2" fill="#f26b4f"/><rect x="15.5" y="12" width="9" height="3" fill="#f3c23a"/><path d="M15.5 27h9l-4.5 7z" fill="#f7b9a8"/></g></svg>Crayons on the Wall</a>
     <div class="links">
       <a class="opt" href="#how">How it works</a>
       <a class="opt" href="#pricing">Pricing</a>
-      <a class="si" href="/app/">Sign in</a>
-      <a class="btn sm" href="#join">Join waitlist</a>
+      <a class="si" href="/app/">Log in</a>
+      <a class="btn sm" href="/app/">Start free</a>
     </div>
   </div>
 </nav>
 
 <header class="wrap hero" id="top">
   <div>
-    <h1>Every drawing, kept.</h1>
+    <h1>Every drawing, <em>kept.</em></h1>
     <p class="lead">The fridge is full. Snap your kids' artwork, keep it all in one private place, and turn the best into storybooks the grandparents will love.</p>
-    <form id="heroForm" data-form="hero" class="inline" novalidate>
-      <input class="hp" type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <input id="heroEmail" type="email" placeholder="Your email" autocomplete="email" aria-label="Your email" required>
-      <button class="btn" type="submit">Join the waitlist</button>
-    </form>
-    <ul class="ticks"><li>First 20 drawings free</li><li>Nothing to download</li><li>Private by default</li></ul>
+    <div class="ctas"><a class="btn" href="/app/">Start free</a><a class="btn ghost" href="#how">How it works</a></div>
+    <ul class="ticks"><li>First 20 drawings free</li><li>No card needed</li><li>Private by default</li></ul>
   </div>
   <div>
     <div class="stage">
+      <svg class="scene" viewBox="0 0 500 510" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd6b5"/><stop offset=".55" stop-color="#ffe9d2"/><stop offset="1" stop-color="#c7ecec"/></linearGradient>
+        <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#46bcc4"/><stop offset="1" stop-color="#0b7285"/></linearGradient></defs>
+        <rect width="500" height="510" fill="url(#sky)"/>
+        <circle cx="370" cy="150" r="58" fill="#ffc46b"/>
+        <circle cx="370" cy="150" r="80" fill="#ffc46b" opacity=".18"/>
+        <path d="M0 250 Q125 238 250 248 T500 244 V510 H0Z" fill="url(#sea)"/>
+        <path d="M0 290 q30 -12 60 0 t60 0 60 0 60 0 60 0 60 0 60 0 60 0 60 0" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3"/>
+        <path d="M-30 340 q30 -12 60 0 t60 0 60 0 60 0 60 0 60 0 60 0 60 0 60 0" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="3"/>
+        <path d="M0 400 Q90 372 190 392 Q260 406 340 384 Q430 360 500 380 V510 H0Z" fill="#f4e0bd"/>
+        <path d="M0 412 Q90 386 190 404 Q260 418 340 396 Q430 372 500 392" fill="none" stroke="#fff" stroke-width="5" stroke-opacity=".8"/>
+        <g transform="translate(438 300) rotate(12)"><rect x="-16" y="0" width="32" height="150" rx="16" fill="#f26b4f"/><rect x="-2" y="6" width="4" height="138" fill="#fff" opacity=".8"/></g>
+        <path d="M-10 0 C40 40 60 120 52 230" fill="none" stroke="#7a5a3a" stroke-width="10" stroke-linecap="round"/>
+        <g fill="#2f7d5b"><path d="M-10 -10 C40 0 90 30 120 80 C80 50 40 40 -10 40Z"/><path d="M-10 10 C30 30 50 80 50 130 C30 90 10 70 -20 60Z"/><path d="M-10 -20 C60 -30 120 -10 160 20 C110 10 60 10 -10 20Z"/></g>
+      </svg>
       <div class="app" role="img" aria-label="The Crayons on the Wall archive showing four of a child's drawings, sorted by date">
         <div class="bar"><b>Noor's drawings</b><span>124 kept</span></div>
         <div class="chips"><i>All</i><i>Age 5</i><i>Age 4</i><i>Starred</i></div>
@@ -180,13 +201,14 @@ footer a:hover{color:var(--ink)}
   </div>
 </header>
 
+<svg class="wave" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40C240 0 480 64 720 32S1200 0 1440 30V60H0Z" fill="#f7eedf"/></svg>
 <section class="soft sec" id="how">
   <div class="wrap">
     <div class="head"><h2>How it works</h2></div>
     <div class="steps">
-      <div class="step"><div class="ic" style="background:var(--pink)"><svg viewBox="0 0 24 24" fill="none" stroke="#c4486a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></div><h3>Snap it</h3><p>Take a photo and upload it, or send it on WhatsApp.</p></div>
-      <div class="step"><div class="ic" style="background:var(--sky)"><svg viewBox="0 0 24 24" fill="none" stroke="#3f63c9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div><h3>Keep it</h3><p>Sorted by child and age. Shared with family.</p></div>
-      <div class="step"><div class="ic" style="background:var(--butter)"><svg viewBox="0 0 24 24" fill="none" stroke="#9a7413" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></div><h3>Make something</h3><p>Turn the best ones into bedtime stories and keepsake books.</p></div>
+      <div class="step"><div class="ic" style="background:var(--pink)"><svg viewBox="0 0 24 24" fill="none" stroke="#d9542f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></div><h3>Snap it</h3><p>Take a photo and upload it, or send it on WhatsApp.</p></div>
+      <div class="step"><div class="ic" style="background:var(--sky)"><svg viewBox="0 0 24 24" fill="none" stroke="#0b7285" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div><h3>Keep it</h3><p>Sorted by child and age. Shared with family.</p></div>
+      <div class="step"><div class="ic" style="background:var(--butter)"><svg viewBox="0 0 24 24" fill="none" stroke="#b9772a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></div><h3>Make something</h3><p>Turn the best ones into bedtime stories and keepsake books.</p></div>
     </div>
   </div>
 </section>
@@ -196,34 +218,22 @@ footer a:hover{color:var(--ink)}
     <div class="head"><h2>Start free</h2><p>Your first 20 drawings are on us. Upgrade whenever you like.</p></div>
     <div class="plans">
       <div class="plan"><h3>Free</h3><div class="price" data-p="free">€0</div><div class="per">Forever</div><ul><li>20 drawings</li><li>Family sharing</li><li>One illustrated story</li></ul></div>
-      <div class="plan"><h3>Archive</h3><div class="price" data-p="month">€2.99</div><div class="per">per month, or <span data-p="year">€24.99</span> a year</div><ul><li>Unlimited drawings</li><li>Voice notes</li><li>Download it all, whenever</li></ul></div>
-      <div class="plan hi"><span class="tag">Best value</span><h3>Family Pass</h3><div class="price" data-p="pass">€59.99</div><div class="per">per year</div><ul><li>Everything in Archive</li><li>Monthly stories</li><li>Year in Stories book</li></ul></div>
-      <div class="plan"><h3>Printed book</h3><div class="price" data-p="book">€34.99</div><div class="per">from, plus shipping</div><ul><li>Hardcover</li><li>Delivered to the door</li><li>A great gift for grandparents</li></ul></div>
+      <div class="plan"><h3>Archive</h3><div class="price" data-p="month">€5</div><div class="per">per month, or <span data-p="year">€40</span> a year</div><ul><li>Unlimited drawings</li><li>Voice notes</li><li>Download it all, whenever</li></ul></div>
+      <div class="plan hi"><span class="tag">Best value</span><h3>Family Pass</h3><div class="price" data-p="pass">€60</div><div class="per">per year</div><ul><li>Everything in Archive</li><li>Monthly stories</li><li>Year in Stories book</li></ul></div>
+      <div class="plan"><h3>Printed book</h3><div class="price" data-p="book">€35</div><div class="per">from, plus shipping</div><ul><li>Hardcover</li><li>Delivered to the door</li><li>A great gift for grandparents</li></ul></div>
     </div>
     <div class="cur" role="group" aria-label="Currency"><button type="button" data-c="GBP">£ GBP</button><button type="button" data-c="USD">$ USD</button><button type="button" data-c="EUR" aria-pressed="true">€ EUR</button></div>
-    <p class="fine" id="fine">Planned launch prices, including VAT.</p>
+    <p class="fine" id="fine">Prices include VAT.</p>
   </div>
 </section>
 
 <section class="wrap sec" id="join">
   <div class="join">
     <div>
-      <h2>Get early access</h2>
-      <p>Join the waitlist and we'll let you know as soon as you're in.</p>
+      <h2>Kick back. We'll keep the art.</h2>
+      <p>Set up your family archive in a minute.</p>
     </div>
-    <form id="joinForm" data-form="join" novalidate>
-      <input class="hp" type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <div class="two">
-        <label for="joinName"><span>First name</span><input id="joinName" type="text" autocomplete="given-name"></label>
-        <label for="joinEmail"><span>Email</span><input id="joinEmail" type="email" autocomplete="email" required></label>
-      </div>
-      <div class="two">
-        <label for="joinRole"><span>I am a</span><select id="joinRole"><option value="">Choose…</option><option>Parent</option><option>Grandparent</option><option>Other relative or friend</option><option>Teacher or carer</option></select></label>
-        <label for="joinCountry"><span>Country</span><select id="joinCountry"><option value="">Choose…</option><option>United Kingdom</option><option>United States</option><option>Canada</option><option>Australia</option><option>New Zealand</option><option>Ireland</option><option>Netherlands</option><option>Germany</option><option>France</option><option>Belgium</option><option>Spain</option><option>Italy</option><option>Other</option></select></label>
-      </div>
-      <button class="btn" type="submit">Join the waitlist</button>
-      <p class="small">No spam. Just a heads-up when you're in. <a href="/privacy">Privacy</a></p>
-    </form>
+    <div class="go"><a class="btn" href="/app/">Start free</a><p class="small">First 20 drawings free. No card needed.</p></div>
   </div>
 </section>
 
@@ -240,9 +250,9 @@ footer a:hover{color:var(--ink)}
 <script>
 {
   // Local prices: pounds in the UK, euros in the eurozone, dollars elsewhere.
-  const P={GBP:{s:'£',free:'0',month:'2.49',year:'19.99',pass:'49.99',book:'29.99',fine:'Planned launch prices, including VAT.'},
-           USD:{s:'$',free:'0',month:'2.99',year:'24.99',pass:'59.99',book:'34.99',fine:'Planned launch prices. Sales tax may apply.'},
-           EUR:{s:'€',free:'0',month:'2.99',year:'24.99',pass:'59.99',book:'34.99',fine:'Planned launch prices, including VAT.'}};
+  const P={GBP:{s:'£',free:'0',month:'5',year:'40',pass:'50',book:'30',fine:'Prices include VAT.'},
+           USD:{s:'$',free:'0',month:'5',year:'40',pass:'60',book:'35',fine:'Sales tax may apply.'},
+           EUR:{s:'€',free:'0',month:'5',year:'40',pass:'60',book:'35',fine:'Prices include VAT.'}};
   const EURO=['AT','BE','HR','CY','EE','FI','FR','DE','GR','IE','IT','LV','LT','LU','MT','NL','PT','SK','SI','ES'];
   const setCur=c=>{const p=P[c];if(!p)return;
     document.querySelectorAll('[data-p]').forEach(e=>{e.textContent=p.s+p[e.dataset.p]});
@@ -255,33 +265,7 @@ footer a:hover{color:var(--ink)}
     const cc=d&&typeof d.country==='string'?d.country:'';if(!cc)return;
     if(!saved)setCur(['GB','IM','JE','GG'].includes(cc)?'GBP':EURO.includes(cc)?'EUR':'USD');
     if(['US','CA'].includes(cc))document.querySelectorAll('[data-mum]').forEach(e=>e.textContent='Mom');
-    const sel=document.getElementById('joinCountry'),names={GB:'United Kingdom',US:'United States',CA:'Canada',AU:'Australia',NZ:'New Zealand',IE:'Ireland',NL:'Netherlands',DE:'Germany',FR:'France',BE:'Belgium',ES:'Spain',IT:'Italy'};
-    if(sel&&!sel.value&&names[cc])sel.value=names[cc];
   }).catch(()=>{});
-  const val=(f,id)=>{const e=f.querySelector('#'+id);return e?(e.type==='checkbox'?e.checked:e.value.trim()):''};
-  for(const f of document.querySelectorAll('form')){
-    f.addEventListener('submit',async e=>{
-      e.preventDefault();
-      const em=f.querySelector('input[type=email]');
-      f.parentNode.querySelector('.err')?.remove();
-      if(!em.value||!em.checkValidity()){em.focus();em.setCustomValidity('Please enter a valid email address');em.reportValidity();em.setCustomValidity('');return;}
-      const btn=f.querySelector('button');btn.disabled=true;btn.textContent='Joining…';
-      const data={email:em.value.trim(),source:f.dataset.form,company:f.querySelector('.hp').value,
-        name:val(f,'joinName'),role:val(f,'joinRole'),country:val(f,'joinCountry'),interests:[]};
-      try{
-        const r=await fetch('/api/join',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});
-        if(!r.ok)throw new Error(r.status);
-        const d=document.createElement('p');d.className='done';d.setAttribute('role','status');
-        d.textContent="You're on the list! We'll be in touch soon.";
-        f.replaceWith(d);
-      }catch(_){
-        btn.disabled=false;btn.textContent='Join the waitlist';
-        const p=document.createElement('p');p.className='err';p.setAttribute('role','alert');
-        p.textContent="Sorry, that didn't work. Please try again.";
-        f.after(p);
-      }
-    });
-  }
 }
 </script>
 </body>
