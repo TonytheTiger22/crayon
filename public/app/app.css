@@ -37,7 +37,7 @@ main{max-width:1100px;margin:0 auto;padding:24px max(4vw,14px) 80px;outline:none
 form{display:grid;gap:12px}
 label{font-weight:600;display:grid;gap:6px}
 label .hint{font-weight:400;color:var(--soft);font-size:14px}
-input[type=text],input[type=email],input[type=date],input[type=search],input:not([type]),select{font:16px "DM Sans",sans-serif;min-height:46px;padding:0 12px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--ink);width:100%}
+input[type=text],input[type=email],input[type=password],input[type=number],input[type=date],input[type=search],input:not([type]),select{font:16px "DM Sans",sans-serif;min-height:46px;padding:0 12px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--ink);width:100%}
 input:focus,select:focus{border-color:var(--blue);outline:none}
 .check{display:flex;gap:10px;align-items:flex-start;font-weight:400}
 .check input{width:22px;height:22px;margin-top:1px;accent-color:var(--red);flex:none}
