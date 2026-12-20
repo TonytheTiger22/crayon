@@ -128,28 +128,25 @@ function showSignIn(prefill = '') {
   topnav.hidden = true;
   const err = h('p', { class: 'err', role: 'alert' });
   const email = h('input', { type: 'email', name: 'email', autocomplete: 'email', required: true, value: prefill });
-  const adult = h('input', { type: 'checkbox', name: 'adult', required: true });
   const btn = h('button', { class: 'btn', type: 'submit' }, 'Sign in');
   const form = h('form', {
     onsubmit: async (e) => {
       e.preventDefault(); err.textContent = ''; btn.disabled = true;
       try {
-        const r = await api('/api/auth/request', { method: 'POST', body: { email: email.value, adult: adult.checked } });
+        const r = await api('/api/auth/request', { method: 'POST', body: { email: email.value } });
         if (r.signed_in) { await refreshMe(); location.hash = '#/'; route(); }
         else showCode(email.value.trim().toLowerCase());
       } catch (x) { err.textContent = x.message; btn.disabled = false; }
     },
   },
   h('label', null, 'Your email address', email),
-  h('label', { class: 'check' }, adult,
-    h('span', null, 'I am 18 or older and I have read the ', h('a', { href: '/privacy', target: '_blank' }, 'privacy notice'), '.')),
   err, btn);
 
   render(h('div', { class: 'narrow card' },
     h('h1', null, 'Sign in'),
     h('p', { class: 'muted' }, 'Sign in with your email address. No password needed. New here? Your archive is created the first time you sign in.'),
     form,
-    h('p', { class: 'muted small-text' }, 'Accounts are for parents and other adults. We never ask for details about your children.')));
+    h('p', { class: 'muted small-text' }, 'We never ask for details about your children. ', h('a', { href: '/privacy', target: '_blank' }, 'Privacy notice'), '.')));
   email.focus();
 }
 
@@ -176,7 +173,7 @@ function showCode(email) {
       h('button', {
         class: 'btn link', type: 'button', onclick: async (e) => {
           e.target.disabled = true;
-          try { await api('/api/auth/request', { method: 'POST', body: { email, adult: true } }); toast('New code sent.'); }
+          try { await api('/api/auth/request', { method: 'POST', body: { email } }); toast('New code sent.'); }
           catch (x) { toast(x.message); }
           setTimeout(() => { e.target.disabled = false; }, 30000);
         },

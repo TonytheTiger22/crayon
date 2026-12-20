@@ -1,6 +1,6 @@
 // Email sign-in with one-time codes, sessions, and email changes.
 //
-// Flow: POST /api/auth/request {email, adult} -> a 6-digit code is emailed.
+// Flow: POST /api/auth/request {email} -> a 6-digit code is emailed.
 //       POST /api/auth/verify {email, code}   -> session cookie.
 // The code is stored only as a keyed hash, expires after 10 minutes, allows 5 tries,
 // and only works in the browser that asked for it (the __Host-cotw_l cookie).
@@ -125,7 +125,6 @@ export async function requestCode(request, env) {
   if (!d) return error(400, 'bad request');
   const email = normEmail(d.email);
   if (!EMAIL_RE.test(email)) return error(400, 'Please enter a valid email address.');
-  if (d.adult !== true) return error(400, 'Accounts are for adults. Please confirm you are 18 or older.');
   if (!(await ipAllowed(request, env))) return error(429, 'Too many tries. Please wait a minute.');
   if (!codesOn(env)) return startSession(request, env, email, { signed_in: true });
 
