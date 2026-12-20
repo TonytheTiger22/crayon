@@ -9,8 +9,28 @@
     "run_worker_first": ["/api/*"]
   },
   "d1_databases": [
-    // No database_id: wrangler creates the database on the first deploy.
-    { "binding": "WAITLIST", "database_name": "crayons-waitlist" }
+    // No database_id: wrangler creates each database on the first deploy.
+    { "binding": "WAITLIST", "database_name": "crayons-waitlist" },
+    // The archive's database, created in the EU jurisdiction (this cannot be changed later).
+    { "binding": "DB", "database_name": "crayons-archive", "jurisdiction": "eu" }
   ],
+  "r2_buckets": [
+    // Private bucket for drawings, in the EU jurisdiction. Nothing in it is public.
+    { "binding": "DRAWINGS", "bucket_name": "crayons-drawings", "jurisdiction": "eu" }
+  ],
+  // Login and account emails through Cloudflare Email Service.
+  // The sender domain must be onboarded under Email Service before codes can be sent.
+  "send_email": [{ "name": "EMAIL" }],
+  // Per-IP limit on login requests: 10 a minute.
+  "ratelimits": [
+    { "name": "LOGIN_LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
+  ],
+  "vars": {
+    // "waitlist": only emails on the waitlist can create an account. "open": anyone can.
+    "SIGNUP_MODE": "waitlist",
+    "MAIL_FROM": "Crayons on the Wall <hello@crayonsonthewall.com>"
+  },
+  // Daily clean-up of expired login codes and sessions.
+  "triggers": { "crons": ["17 3 * * *"] },
   "observability": { "enabled": true }
 }
