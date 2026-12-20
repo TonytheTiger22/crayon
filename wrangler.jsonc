@@ -27,7 +27,7 @@
   ],
   "vars": {
     // "waitlist": only emails on the waitlist can create an account. "open": anyone can.
-    "SIGNUP_MODE": "waitlist",
+    "SIGNUP_MODE": "open",
     "MAIL_FROM": "Crayons on the Wall <hello@crayonsonthewall.com>"
   },
   // Daily clean-up of expired login codes and sessions.
