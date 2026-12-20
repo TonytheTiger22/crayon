@@ -27,8 +27,6 @@
     { "name": "LOGIN_LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
   ],
   "vars": {
-    // "waitlist": only emails on the waitlist can create an account. "open": anyone can.
-    "SIGNUP_MODE": "waitlist",
     "MAIL_FROM": "Crayons on the Wall <hello@crayonsonthewall.com>"
   },
   // Daily clean-up of expired login codes and sessions.
@@ -39,7 +37,6 @@
   // 503 there. Add preview-only D1/R2 resources here if previews should run the archive.
   "previews": {
     "vars": {
-      "SIGNUP_MODE": "waitlist",
       "MAIL_FROM": "Crayons on the Wall <hello@crayonsonthewall.com>"
     },
     "send_email": [{ "name": "EMAIL" }],

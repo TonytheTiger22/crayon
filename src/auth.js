@@ -10,7 +10,6 @@ import {
   getCookie, cookie, EMAIL_RE, normEmail, readJson, deviceLabel,
 } from './util.js';
 import { sendEmail } from './email.js';
-import { getSetting } from './db.js';
 
 export const SESSION_COOKIE = '__Host-cotw_s';
 export const LOGIN_COOKIE = '__Host-cotw_l';
@@ -34,21 +33,6 @@ async function ipAllowed(request, env) {
   const ip = request.headers.get('cf-connecting-ip') || 'local';
   const { success } = await env.LOGIN_LIMITER.limit({ key: ip });
   return success;
-}
-
-// Who may create a new account. "waitlist" (the default) lets in only emails that are
-// on the waitlist; "open" lets anyone in. Existing accounts can always sign in.
-async function mayCreateAccount(env, email) {
-  // The owner's own address (the ADMIN_EMAIL secret) never needs to be on the waitlist.
-  if (env.ADMIN_EMAIL && normEmail(env.ADMIN_EMAIL) === email) return true;
-  if ((await getSetting(env, 'signup_mode', env.SIGNUP_MODE || 'waitlist')) === 'open') return true;
-  if (!env.WAITLIST) return false;
-  try {
-    const row = await env.WAITLIST.prepare('SELECT 1 FROM signups WHERE email = ?1').bind(email).first();
-    return !!row;
-  } catch {
-    return false;
-  }
 }
 
 export async function issueCode(env, { email, purpose, accountId = null, newEmail = null }) {
@@ -110,22 +94,6 @@ export async function requestCode(request, env) {
   if (d.adult !== true) return error(400, 'Accounts are for adults. Please confirm you are 18 or older.');
   if (!(await ipAllowed(request, env))) return error(429, 'Too many tries. Please wait a minute.');
 
-  const account = await env.DB.prepare('SELECT id FROM accounts WHERE email = ?1').bind(email).first();
-  if (!account && !(await mayCreateAccount(env, email))) {
-    // Same answer as a normal request, so the page never reveals who has an account.
-    // The email explains how to get in instead of carrying a code.
-    await sendEmail(env, {
-      to: email,
-      subject: 'Crayons on the Wall is invite-only for now',
-      text: `Someone (hopefully you) tried to sign in to Crayons on the Wall with this address.
-
-We're opening the archive to families on our waitlist first. Join it at https://crayonsonthewall.com and we'll invite you soon.
-
-If you didn't ask for this, you can ignore this email.`,
-    });
-    return json({ ok: true });
-  }
-
   const issued = await issueCode(env, { email, purpose: 'login' });
   if (issued.limited) return error(429, 'We sent a few codes already. Please wait 15 minutes, or use the newest code.');
   await sendEmail(env, {
@@ -146,7 +114,6 @@ export async function verifyCode(request, env) {
 
   let account = await env.DB.prepare('SELECT id FROM accounts WHERE email = ?1').bind(email).first();
   if (!account) {
-    if (!(await mayCreateAccount(env, email))) return error(403, 'not allowed');
     account = { id: newId() };
     await env.DB.prepare('INSERT INTO accounts (id, email, plan, created_at) VALUES (?1, ?2, ?3, ?4)')
       .bind(account.id, email, 'free', now()).run();

@@ -1,4 +1,4 @@
-// Crayons on the Wall admin page. Shows accounts, counts and the waitlist;
+// Crayons on the Wall admin page. Shows accounts, counts, visitors and coupons;
 // it never shows families' drawings or the names they gave them.
 'use strict';
 
@@ -180,9 +180,8 @@ async function showOverview() {
       stat(s.active_7d, 'active in the last 7 days'),
       stat(s.drawings, 'drawings stored'),
       stat(fmtBytes(s.storage_bytes), 'storage used'),
-      stat(s.at_free_limit, 'free accounts at the 20-drawing limit'),
-      stat(s.waitlist, 'on the waitlist'),
-      stat(s.waitlist_7d, 'joined the waitlist, last 7 days')),
+      stat(s.at_free_limit, 'free accounts at the 20-drawing limit')),
+
     h('h2', null, 'Daily visitors'),
     visits.length
       ? h('table', { class: 'visits' },
@@ -216,48 +215,6 @@ async function showOverview() {
 
 const regionNames = (() => { try { return new Intl.DisplayNames(undefined, { type: 'region' }); } catch { return null; } })();
 const countryName = (code) => { try { return (regionNames && regionNames.of(code)) || code; } catch { return code; } };
-
-// ---------- waitlist ----------
-
-async function showWaitlist(params) {
-  const q = params.get('q') || '';
-  const { signups } = await api(`/api/admin/waitlist?q=${encodeURIComponent(q)}`);
-  const search = h('input', { type: 'search', value: q, placeholder: 'Email, name or country', 'aria-label': 'Search the waitlist' });
-  const rows = signups.map((s) => {
-    const tr = h('tr', null,
-      h('td', null, s.email),
-      h('td', null, s.name || ''),
-      h('td', null, s.role || ''),
-      h('td', null, s.country || ''),
-      h('td', null, (s.interests || '').split(',').filter(Boolean).join(', ')),
-      h('td', null, fmtDate(s.created_at)),
-      h('td', null, h('span', { class: `pill${s.has_account ? '' : ' no'}` }, s.has_account ? 'Has account' : 'Not yet')),
-      h('td', null, h('div', { class: 'row' },
-        s.has_account ? null : h('button', {
-          type: 'button', class: 'btn ghost small',
-          onclick: async (e) => {
-            e.target.disabled = true;
-            try { await api('/api/admin/invite', { method: 'POST', body: { email: s.email } }); toast(`Invite sent to ${s.email}.`); e.target.textContent = 'Invited'; }
-            catch (x) { toast(x.message); e.target.disabled = false; }
-          },
-        }, 'Send invite'),
-        confirmButton('Remove', 'Tap again', async () => {
-          await api('/api/admin/waitlist', { method: 'DELETE', body: { email: s.email } });
-          tr.remove(); toast('Removed from the waitlist.');
-        }))));
-    return tr;
-  });
-  render(
-    h('div', { class: 'row spread' }, h('h1', null, 'Waitlist'),
-      h('a', { class: 'btn ghost small', href: '/api/admin/waitlist.csv', download: '' }, 'Download CSV')),
-    h('form', { style: 'margin-top:16px;max-width:520px', onsubmit: (e) => { e.preventDefault(); location.hash = `#/waitlist?q=${encodeURIComponent(search.value)}`; } },
-      h('div', { class: 'row' }, search, h('button', { class: 'btn small', type: 'submit' }, 'Search'))),
-    h('p', { class: 'muted', style: 'margin-top:12px' }, `${signups.length} ${signups.length === 1 ? 'person' : 'people'}`),
-    signups.length ? h('div', { class: 'tablewrap' }, h('table', null,
-      h('thead', null, h('tr', null, ['Email', 'Name', 'Role', 'Country', 'Interests', 'Joined', 'Archive', ''].map((t) => h('th', null, t)))),
-      h('tbody', null, rows))) : h('p', { class: 'empty' }, 'Nobody here yet.'),
-    h('p', { class: 'muted small-text', style: 'margin-top:12px' }, '“Send invite” emails them a link to sign in at /app/. Removing someone deletes their waitlist entry for good.'));
-}
 
 // ---------- accounts ----------
 
@@ -394,22 +351,8 @@ async function showCoupons() {
 
 async function showSettings() {
   const [settings, { entries }] = await Promise.all([api('/api/admin/settings'), api('/api/admin/audit')]);
-  const mode = (value, title, text) => {
-    const input = h('input', { type: 'radio', name: 'mode', value, checked: settings.signup_mode === value });
-    input.addEventListener('change', async () => {
-      try { await api('/api/admin/settings', { method: 'POST', body: { signup_mode: value } }); toast('Saved.'); }
-      catch (x) { toast(x.message); }
-    });
-    return h('label', { class: 'check' }, input, h('span', null, h('b', null, title), h('br'), h('span', { class: 'muted small-text' }, text)));
-  };
   render(
     h('h1', null, 'Settings'),
-    h('section', { class: 'block card' },
-      h('h2', { style: 'margin-top:0' }, 'Who can create an account'),
-      h('div', { style: 'display:grid;gap:12px' },
-        mode('waitlist', 'Waitlist only', 'Only email addresses on the waitlist can create an account. Others get a “join the waitlist” email.'),
-        mode('open', 'Anyone', 'Anyone with an email address can create an account at /app/.')),
-      h('p', { class: 'muted small-text', style: 'margin-top:12px' }, 'People who already have an account can always sign in.')),
     h('section', { class: 'block card' },
       h('h2', { style: 'margin-top:0' }, 'Test the archive yourself'),
       h('p', null, 'Open the archive signed in as your own account, without an emailed code. This only works for the address in the ADMIN_EMAIL secret, never for anyone else.'),
@@ -437,7 +380,6 @@ async function route() {
   const params = new URLSearchParams(query || '');
   try {
     if (path === '/' || path === '') await showOverview();
-    else if (path === '/waitlist') await showWaitlist(params);
     else if (path === '/accounts') await showAccounts(params);
     else if (path === '/coupons') await showCoupons();
     else if (path === '/settings') await showSettings();
