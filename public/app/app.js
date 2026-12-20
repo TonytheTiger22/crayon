@@ -218,9 +218,11 @@ async function showHome() {
     newFolderCard((f) => { location.hash = `#/folder/${f.id}`; }));
 
   render(
-    h('div', { class: 'row spread' },
-      h('h1', null, 'Your archive'),
-      h('a', { class: 'btn', href: '#/add' }, 'Add drawings')),
+    h('h1', null, 'Your archive'),
+    h('a', { class: 'add-hero', href: '#/add' },
+      h('span', { class: 'add-plus', 'aria-hidden': 'true' }, '+'),
+      h('b', null, 'Add photos'),
+      h('span', null, 'Snap a drawing or pick photos from your phone. Folders are optional.')),
     meter(),
     h('h2', null, 'Folders'),
     h('p', { class: 'muted small-text' }, 'Name folders however you like. We never ask what they mean.'),
@@ -442,7 +444,7 @@ async function showAdd(params) {
   const room = me.limit == null ? Infinity : Math.max(0, me.limit - me.count);
 
   if (room === 0) {
-    render(h('h1', null, 'Add drawings'), meter(),
+    render(h('h1', null, 'Add photos'), meter(),
       h('div', { class: 'card', style: 'margin-top:16px' },
         h('p', null, `Your free archive holds ${me.limit} drawings, and it's full.`),
         h('p', { class: 'muted' }, 'You can export your archive and delete some drawings to make room. Paid plans with unlimited drawings are coming soon.'),
@@ -450,88 +452,100 @@ async function showAdd(params) {
     return;
   }
 
-  const folder = folderSelect(folders, params.get('folder') || '');
-  wireNewFolder(folder, folders);
-  const ev = eventInput(events);
-  const date = h('input', { type: 'date', name: 'drawn_on', max: new Date().toISOString().slice(0, 10) });
+  // Step 1: photos upload as soon as they are picked, into Unsorted.
+  // Step 2: tag them (name, folder, event, date) afterwards, or skip and sort later.
   const fileInput = h('input', { type: 'file', accept: 'image/*', multiple: true });
   const list = h('div', { class: 'uploads' });
   const note = h('p', { class: 'muted small-text' });
-  const saveBtn = h('button', { class: 'btn', type: 'button', disabled: true }, 'Save drawings');
-  let items = [];
+  const tagBox = h('div');
+  const saved = [];
+  let queue = Promise.resolve(), pending = 0, used = 0, stopped = false;
+
+  const showTagStep = () => {
+    if (pending || !saved.length) { tagBox.replaceChildren(); return; }
+    const folder = folderSelect(folders, params.get('folder') || '');
+    wireNewFolder(folder, folders);
+    const ev = eventInput(events);
+    const date = h('input', { type: 'date', name: 'drawn_on', max: new Date().toISOString().slice(0, 10) });
+    const err = h('p', { class: 'err', role: 'alert' });
+    const btn = h('button', { class: 'btn', type: 'button' }, 'Save tags');
+    btn.addEventListener('click', async () => {
+      btn.disabled = true; err.textContent = '';
+      try {
+        for (const item of saved) {
+          const body = { name: item.name.value };
+          if (folder.value && folder.value !== '__new') body.folder_id = folder.value;
+          if (ev.input.value.trim()) body.event = ev.input.value;
+          if (date.value) body.drawn_on = date.value;
+          await api(`/api/drawings/${item.id}`, { method: 'PATCH', body });
+        }
+        toast('Tags saved.');
+        location.hash = folder.value && folder.value !== '__new' ? `#/folder/${folder.value}` : '#/folder/unsorted';
+      } catch (x) { err.textContent = x.message; btn.disabled = false; }
+    });
+    tagBox.replaceChildren(h('div', { class: 'card', style: 'margin-top:16px;display:grid;gap:14px' },
+      h('h2', { style: 'margin:0' }, `${plural(saved.length, 'photo', 'photos')} saved. Now tag them`),
+      h('p', { class: 'muted', style: 'margin:0' }, 'Rename each photo above if you like. Folder, event and date apply to all of them. Everything is optional.'),
+      h('label', null, 'Folder', folder),
+      h('label', null, 'Event', ev.input, ev.list),
+      h('label', null, 'Date drawn', date),
+      err,
+      h('div', { class: 'row' }, btn, h('a', { class: 'btn ghost', href: '#/folder/unsorted' }, 'Skip for now'))));
+  };
+
+  const upload = async (item) => {
+    const p = await item.ready;
+    if (!p || stopped) { pending--; showTagStep(); return; }
+    item.status.textContent = 'Uploading…';
+    const form = new FormData();
+    form.append('original', p.original, 'original.jpg');
+    form.append('preview', p.small, 'preview.jpg');
+    form.append('name', item.name.value);
+    form.append('folder_id', '');
+    try {
+      const d = await api('/api/drawings', { method: 'POST', form });
+      item.id = d.id; saved.push(item); item.row.classList.add('done');
+      item.status.textContent = 'Saved';
+    } catch (x) {
+      item.row.classList.add('failed');
+      item.status.textContent = x.message;
+      if (x.body && x.body.code === 'limit') stopped = true;
+    }
+    pending--; showTagStep();
+  };
 
   fileInput.addEventListener('change', () => {
     const files = [...fileInput.files];
-    const free = room - items.length;
-    const take = files.slice(0, Math.max(0, free));
+    const take = files.slice(0, Math.max(0, room - used));
+    used += take.length;
     note.textContent = files.length > take.length
-      ? `Only ${plural(take.length, 'more drawing fits', 'more drawings fit')} on the free plan, so the rest were left out.` : '';
+      ? `Only ${plural(take.length, 'more photo fits', 'more photos fit')} on the free plan, so the rest were left out.` : '';
     for (const file of take) {
-      const name = h('input', { value: defaultName(), maxlength: 80, 'aria-label': 'Drawing name' });
+      const name = h('input', { value: defaultName(), maxlength: 80, 'aria-label': 'Photo name' });
       const status = h('span', { class: 'status' }, 'Preparing…');
       const img = h('img', { alt: '' });
       const row = h('div', { class: 'upload' }, img, h('div', { style: 'display:grid;gap:6px' }, name, status));
-      const item = { file, name, status, row, ready: null, done: false };
-      item.ready = prepare(file).then((p) => {
-        img.src = URL.createObjectURL(p.small); status.textContent = 'Ready'; return p;
-      }, (e) => { status.textContent = e.message; row.classList.add('failed'); item.failed = true; return null; });
-      items.push(item); list.append(row);
+      const item = { name, status, row };
+      item.ready = prepare(file).then((p) => { img.src = URL.createObjectURL(p.small); return p; },
+        (e) => { status.textContent = e.message; row.classList.add('failed'); return null; });
+      list.append(row);
+      pending++;
+      queue = queue.then(() => upload(item));
     }
     fileInput.value = '';
-    saveBtn.disabled = !items.some((i) => !i.done && !i.failed);
-    saveBtn.textContent = `Save ${plural(items.filter((i) => !i.done && !i.failed).length, 'drawing', 'drawings')}`;
-  });
-
-  saveBtn.addEventListener('click', async () => {
-    saveBtn.disabled = true; fileInput.disabled = true;
-    let saved = 0, stop = false;
-    for (const item of items) {
-      if (item.done || item.failed || stop) continue;
-      item.status.textContent = 'Saving…';
-      const p = await item.ready;
-      if (!p) continue;
-      const form = new FormData();
-      form.append('original', p.original, 'original.jpg');
-      form.append('preview', p.small, 'preview.jpg');
-      form.append('name', item.name.value);
-      form.append('folder_id', folder.value === '__new' ? '' : folder.value);
-      form.append('event', ev.input.value);
-      form.append('drawn_on', date.value);
-      try {
-        const d = await api('/api/drawings', { method: 'POST', form });
-        item.done = true; saved++; item.row.classList.add('done');
-        item.status.replaceChildren('Saved · ', h('a', { href: `#/drawing/${d.id}` }, 'open'));
-      } catch (x) {
-        item.row.classList.add('failed');
-        item.status.textContent = x.message;
-        if (x.body && x.body.code === 'duplicate') { item.done = true; }
-        if (x.body && x.body.code === 'limit') stop = true;
-        if (x.status === 401) return;
-      }
-    }
-    fileInput.disabled = false;
-    if (saved) {
-      toast(`${plural(saved, 'drawing', 'drawings')} saved.`);
-      const dest = folder.value && folder.value !== '__new' ? `#/folder/${folder.value}` : '#/folder/unsorted';
-      if (items.every((i) => i.done || i.failed)) setTimeout(() => { location.hash = dest; }, 700);
-    }
+    showTagStep();
   });
 
   render(
     h('p', null, h('a', { href: '#/' }, '← Your archive')),
-    h('h1', null, 'Add drawings'),
+    h('h1', null, 'Add photos'),
     meter(),
-    h('div', { class: 'card', style: 'margin-top:16px;display:grid;gap:14px' },
-      h('p', { class: 'muted', style: 'margin:0' }, 'These apply to every drawing you add now. All of them are optional.'),
-      h('label', null, 'Folder', folder),
-      h('label', null, 'Event', ev.input, ev.list),
-      h('label', null, 'Date drawn', date)),
-    h('label', { class: 'drop', style: 'margin-top:16px;position:relative' },
+    h('label', { class: 'drop big', style: 'margin-top:16px;position:relative' },
       fileInput,
+      h('span', { class: 'add-plus', 'aria-hidden': 'true' }, '+'),
       h('b', null, 'Take a photo or choose pictures'),
-      h('span', { class: 'muted small-text' }, 'Location and camera details are removed on your device before upload.')),
-    note, list,
-    h('div', { class: 'row', style: 'margin-top:16px' }, saveBtn));
+      h('span', { class: 'muted small-text' }, 'They upload straight away. You can tag them after. Location and camera details are removed on your device first.')),
+    note, list, tagBox);
 }
 
 // ---------- search ----------
