@@ -107,3 +107,13 @@ section.block{margin-top:28px}
 .drop.big{padding:40px 24px}
 .drop.big b{font-size:20px}
 .options summary{cursor:pointer;font-weight:600}
+
+.clean-stage{position:relative;line-height:0;touch-action:none;user-select:none}
+.clean-canvas{width:100%;height:auto;border-radius:10px;background:#fff;box-shadow:0 10px 24px rgba(90,70,140,.12)}
+.crop-box{position:absolute;border:2px solid #fff;outline:9999px solid rgba(30,25,45,.45);box-shadow:0 0 0 1px rgba(0,0,0,.4);cursor:move;touch-action:none}
+.clean-stage{overflow:hidden;border-radius:10px}
+.crop-box .handle{position:absolute;width:22px;height:22px;background:#fff;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.crop-box .nw{left:-11px;top:-11px;cursor:nwse-resize}.crop-box .ne{right:-11px;top:-11px;cursor:nesw-resize}
+.crop-box .sw{left:-11px;bottom:-11px;cursor:nesw-resize}.crop-box .se{right:-11px;bottom:-11px;cursor:nwse-resize}
+input[type=range]{width:100%}
+.drop.big .add-plus{width:76px;height:76px;font-size:48px}
