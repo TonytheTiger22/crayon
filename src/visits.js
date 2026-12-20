@@ -33,12 +33,29 @@ async function record(request, env, ua) {
     `INSERT INTO visits_daily (day, visitors, views) VALUES (?1, ?2, 1)
      ON CONFLICT(day) DO UPDATE SET visitors = visitors + ?2, views = views + 1`
   ).bind(day, isNew).run();
+  // Country only, from Cloudflare (XX is unknown, T1 is Tor).
+  const country = request.cf && request.cf.country;
+  if (country && /^[A-Z]{2}$/.test(country) && country !== 'XX' && country !== 'T1') {
+    await env.DB.prepare(
+      `INSERT INTO visits_country (day, country, visitors, views) VALUES (?1, ?2, ?3, 1)
+       ON CONFLICT(day, country) DO UPDATE SET visitors = visitors + ?3, views = views + 1`
+    ).bind(day, country, isNew).run();
+  }
 }
 
 export async function visitStats(env, days = 30) {
   const from = new Date(Date.now() - (days - 1) * 864e5).toISOString().slice(0, 10);
   const { results } = await env.DB.prepare(
     'SELECT day, visitors, views FROM visits_daily WHERE day >= ?1 ORDER BY day DESC'
+  ).bind(from).all();
+  return results;
+}
+
+export async function countryStats(env, days = 30) {
+  const from = new Date(Date.now() - (days - 1) * 864e5).toISOString().slice(0, 10);
+  const { results } = await env.DB.prepare(
+    `SELECT country, SUM(visitors) AS visitors, SUM(views) AS views FROM visits_country
+     WHERE day >= ?1 GROUP BY country ORDER BY visitors DESC, views DESC`
   ).bind(from).all();
   return results;
 }

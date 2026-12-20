@@ -36,10 +36,32 @@ function toast(msg) {
   toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
 }
 
+// fetch with a time limit, so a stuck request shows an error instead of loading forever.
+async function fetchWithin(path, opts, ms = 20000) {
+  const ac = new AbortController();
+  const t = setTimeout(() => ac.abort(), ms);
+  try { return await fetch(path, { ...opts, signal: ac.signal }); }
+  catch (x) {
+    const e = new Error(x.name === 'AbortError'
+      ? `The server took more than ${ms / 1000} seconds to answer (${path}).`
+      : `Couldn't reach the server (${path}). Check your connection, or turn off browser shields or ad blockers for this site.`);
+    e.status = 0; e.body = {}; throw e;
+  } finally { clearTimeout(t); }
+}
+
+// Shown instead of an endless "Loading…" when the first request fails.
+function showLoadError(x) {
+  const status = x && x.status ? ` (error ${x.status})` : '';
+  render(h('div', { class: 'narrow card' },
+    h('h1', null, 'This page could not load'),
+    h('p', null, ((x && x.message) || 'Something went wrong.') + status),
+    h('button', { type: 'button', class: 'btn', onclick: () => location.reload() }, 'Try again')));
+}
+
 async function api(path, { method = 'GET', body } = {}) {
   const opts = { method, headers: {}, credentials: 'same-origin' };
   if (body !== undefined) { opts.body = JSON.stringify(body); opts.headers['content-type'] = 'application/json'; }
-  const res = await fetch(path, opts);
+  const res = await fetchWithin(path, opts);
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && !['/api/admin/login', '/api/admin/code/verify'].includes(path)) { signedIn = false; showLogin(); throw new Error('Please sign in.'); }
   if (!res.ok) { const e = new Error(data.error || 'Something went wrong.'); e.status = res.status; throw e; }
@@ -140,6 +162,8 @@ async function showOverview() {
   const s = await api('/api/admin/stats');
   const stat = (n, label) => h('div', { class: 'stat' }, h('b', null, n ?? '–'), h('span', null, label));
   const visits = s.visits || [];
+  const countries = s.countries || [];
+  const globeBox = h('div', { class: 'globe' });
   const today = new Date().toISOString().slice(0, 10);
   const todayRow = visits.find((v) => v.day === today);
   const sum = (n) => visits.slice(0, n).reduce((t, v) => t + v.visitors, 0);
@@ -170,13 +194,28 @@ async function showOverview() {
             h('td', { class: 'bar-cell' }, h('span', { class: 'bar', style: `width:${Math.round((v.visitors / max) * 100)}%` }))))))
       : h('p', { class: 'muted' }, 'No visitors counted yet. Counting starts once this update is live.'),
     h('p', { class: 'muted small-text' }, 'Days run midnight to midnight UTC. Visitors are counted without cookies; bots are left out.'),
+    h('h2', null, 'Where visitors come from'),
+    h('div', { class: 'globe-row' },
+      globeBox,
+      countries.length
+        ? h('ol', { class: 'countries' }, countries.slice(0, 15).map((c) =>
+            h('li', null, h('span', null, countryName(c.country)), h('b', null, c.visitors))))
+        : h('p', { class: 'muted' }, 'No countries yet.')),
+    h('p', { class: 'muted small-text' }, 'Last 30 days. Countries glow brighter the more visitors they send. Drag to turn the globe.'),
     h('h2', null, 'Plans'),
     s.plans.length
       ? h('ul', { class: 'chips' }, s.plans.map((p) => h('li', null, h('span', { class: 'chip' }, p.plan, ' ', h('small', null, p.n)))))
       : h('p', { class: 'muted' }, 'No accounts yet.'),
     h('p', { class: 'muted small-text', style: 'margin-top:24px' },
       'Admin shows accounts and counts only. Families’ drawings, folder names and events are not visible here.'));
+  if (window.CrayonGlobe) {
+    CrayonGlobe.mount(globeBox, Object.fromEntries(countries.map((c) => [c.country, c.visitors])))
+      .catch(() => globeBox.replaceChildren(h('p', { class: 'muted' }, 'The globe could not load.')));
+  }
 }
+
+const regionNames = (() => { try { return new Intl.DisplayNames(undefined, { type: 'region' }); } catch { return null; } })();
+const countryName = (code) => { try { return (regionNames && regionNames.of(code)) || code; } catch { return code; } };
 
 // ---------- waitlist ----------
 
@@ -405,7 +444,7 @@ async function route() {
     else location.hash = '#/';
   } catch (x) {
     if (x.status === 503) { topnav.hidden = true; render(h('div', { class: 'narrow card' }, h('h1', null, 'Admin is off'), h('p', null, x.message))); }
-    else if (signedIn) render(h('p', { class: 'empty' }, x.message));
+    else if (signedIn) showLoadError(x);
   }
 }
 
@@ -420,5 +459,6 @@ window.addEventListener('hashchange', route);
   try { await api('/api/admin/stats'); signedIn = true; route(); }
   catch (x) {
     if (x.status === 503) render(h('div', { class: 'narrow card' }, h('h1', null, 'Admin is off'), h('p', null, x.message)));
+    else if (x.message !== 'Please sign in.') showLoadError(x);
   }
 })();

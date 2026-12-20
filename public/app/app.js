@@ -45,11 +45,33 @@ class ApiError extends Error {
   constructor(status, body) { super(body.error || 'Something went wrong.'); this.status = status; this.body = body; }
 }
 
+// fetch with a time limit, so a stuck request shows an error instead of loading forever.
+async function fetchWithin(path, opts, ms = 20000) {
+  const ac = new AbortController();
+  const t = setTimeout(() => ac.abort(), ms);
+  try { return await fetch(path, { ...opts, signal: ac.signal }); }
+  catch (x) {
+    const e = new Error(x.name === 'AbortError'
+      ? `The server took more than ${ms / 1000} seconds to answer (${path}).`
+      : `Couldn't reach the server (${path}). Check your connection, or turn off browser shields or ad blockers for this site.`);
+    e.status = 0; e.body = {}; throw e;
+  } finally { clearTimeout(t); }
+}
+
+// Shown instead of an endless "Loading…" when the first request fails.
+function showLoadError(x) {
+  const status = x && x.status ? ` (error ${x.status})` : '';
+  render(h('div', { class: 'narrow card' },
+    h('h1', null, 'This page could not load'),
+    h('p', null, ((x && x.message) || 'Something went wrong.') + status),
+    h('button', { type: 'button', class: 'btn', onclick: () => location.reload() }, 'Try again')));
+}
+
 async function api(path, { method = 'GET', body, form } = {}) {
   const opts = { method, headers: {}, credentials: 'same-origin' };
   if (form) opts.body = form;
   else if (body !== undefined) { opts.body = JSON.stringify(body); opts.headers['content-type'] = 'application/json'; }
-  const res = await fetch(path, opts);
+  const res = await fetchWithin(path, opts, form ? 300000 : 20000);
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && !path.startsWith('/api/auth/')) { me = null; showSignIn(); throw new ApiError(401, data); }
   if (!res.ok) throw new ApiError(res.status, data);
@@ -654,7 +676,7 @@ async function route() {
 }
 
 async function start() {
-  try { await refreshMe(); } catch { return; }
+  try { await refreshMe(); } catch (x) { if (x.status !== 401) showLoadError(x); return; }
   route();
 }
 
