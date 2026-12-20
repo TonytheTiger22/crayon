@@ -14,7 +14,7 @@ Landing page and waitlist for Crayons on the Wall, deployed as a Cloudflare Work
 
 1. **Secret:** `npx wrangler secret put AUTH_SECRET` with a random string of 32+ characters (e.g. `openssl rand -hex 32`). Sign-in fails without it.
 2. **Email:** in the Cloudflare dashboard, onboard crayonsonthewall.com under Email Service → Email Sending, so `hello@crayonsonthewall.com` can send. Alternatively set a `POSTMARK_TOKEN` secret to send through Postmark instead.
-3. **Who can sign up:** `SIGNUP_MODE` in `wrangler.jsonc` is `waitlist`, so only emails on the waitlist can create an account. Set it to `open` to let anyone in.
+3. **Who can sign up:** anyone with an email address, at `/app/`.
 
 ## Admin
 
@@ -23,7 +23,7 @@ The admin page is at /admin/. It is off until at least one of these secrets is s
 - `ADMIN_EMAIL` – your own email address. Admin sign-in emails a one-time code to it. This address can also always sign in to the archive (it skips the waitlist), and Admin → Settings → "Open my archive" opens that account without an emailed code.
 - `ADMIN_PASSWORD` – optional backup: an admin password.
 
-Admin shows accounts, counts, the waitlist and coupons. It never shows families' drawings, drawing names, folders or events. Every admin change is logged under Settings → Admin activity.
+Admin shows accounts, counts, daily visitors by country and coupons. It never shows families' drawings, drawing names, folders or events. Every admin change is logged under Settings → Admin activity.
 
 ## Run locally
 

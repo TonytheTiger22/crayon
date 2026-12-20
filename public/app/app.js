@@ -45,11 +45,33 @@ class ApiError extends Error {
   constructor(status, body) { super(body.error || 'Something went wrong.'); this.status = status; this.body = body; }
 }
 
+// fetch with a time limit, so a stuck request shows an error instead of loading forever.
+async function fetchWithin(path, opts, ms = 20000) {
+  const ac = new AbortController();
+  const t = setTimeout(() => ac.abort(), ms);
+  try { return await fetch(path, { ...opts, signal: ac.signal }); }
+  catch (x) {
+    const e = new Error(x.name === 'AbortError'
+      ? `The server took more than ${ms / 1000} seconds to answer (${path}).`
+      : `Couldn't reach the server (${path}). Check your connection, or turn off browser shields or ad blockers for this site.`);
+    e.status = 0; e.body = {}; throw e;
+  } finally { clearTimeout(t); }
+}
+
+// Shown instead of an endless "Loading…" when the first request fails.
+function showLoadError(x) {
+  const status = x && x.status ? ` (error ${x.status})` : '';
+  render(h('div', { class: 'narrow card' },
+    h('h1', null, 'This page could not load'),
+    h('p', null, ((x && x.message) || 'Something went wrong.') + status),
+    h('button', { type: 'button', class: 'btn', onclick: () => location.reload() }, 'Try again')));
+}
+
 async function api(path, { method = 'GET', body, form } = {}) {
   const opts = { method, headers: {}, credentials: 'same-origin' };
   if (form) opts.body = form;
   else if (body !== undefined) { opts.body = JSON.stringify(body); opts.headers['content-type'] = 'application/json'; }
-  const res = await fetch(path, opts);
+  const res = await fetchWithin(path, opts, form ? 300000 : 20000);
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && !path.startsWith('/api/auth/')) { me = null; showSignIn(); throw new ApiError(401, data); }
   if (!res.ok) throw new ApiError(res.status, data);
@@ -106,27 +128,25 @@ function showSignIn(prefill = '') {
   topnav.hidden = true;
   const err = h('p', { class: 'err', role: 'alert' });
   const email = h('input', { type: 'email', name: 'email', autocomplete: 'email', required: true, value: prefill });
-  const adult = h('input', { type: 'checkbox', name: 'adult', required: true });
-  const btn = h('button', { class: 'btn', type: 'submit' }, 'Email me a code');
+  const btn = h('button', { class: 'btn', type: 'submit' }, 'Sign in');
   const form = h('form', {
     onsubmit: async (e) => {
       e.preventDefault(); err.textContent = ''; btn.disabled = true;
       try {
-        await api('/api/auth/request', { method: 'POST', body: { email: email.value, adult: adult.checked } });
-        showCode(email.value.trim().toLowerCase());
+        const r = await api('/api/auth/request', { method: 'POST', body: { email: email.value } });
+        if (r.signed_in) { await refreshMe(); location.hash = '#/'; route(); }
+        else showCode(email.value.trim().toLowerCase());
       } catch (x) { err.textContent = x.message; btn.disabled = false; }
     },
   },
   h('label', null, 'Your email address', email),
-  h('label', { class: 'check' }, adult,
-    h('span', null, 'I am 18 or older and I have read the ', h('a', { href: '/privacy', target: '_blank' }, 'privacy notice'), '.')),
   err, btn);
 
   render(h('div', { class: 'narrow card' },
     h('h1', null, 'Sign in'),
-    h('p', { class: 'muted' }, "We'll email you a 6-digit code. No password needed. New here? Your archive is created when you sign in for the first time."),
+    h('p', { class: 'muted' }, 'Sign in with your email address. No password needed. New here? Your archive is created the first time you sign in.'),
     form,
-    h('p', { class: 'muted small-text' }, 'Accounts are for parents and other adults. We never ask for details about your children.')));
+    h('p', { class: 'muted small-text' }, 'We never ask for details about your children. ', h('a', { href: '/privacy', target: '_blank' }, 'Privacy notice'), '.')));
   email.focus();
 }
 
@@ -146,14 +166,14 @@ function showCode(email) {
 
   render(h('div', { class: 'narrow card' },
     h('h1', null, 'Check your email'),
-    h('p', { class: 'muted' }, `If ${email} can sign in, a code is on its way. It works for 10 minutes, in this browser.`),
+    h('p', { class: 'muted' }, `If ${email} can sign in, a code is on its way. It works for 10 minutes. After that, this device stays signed in for 30 days.`),
     form,
     h('div', { class: 'row' },
       h('button', { class: 'btn link', type: 'button', onclick: () => showSignIn(email) }, 'Use a different email'),
       h('button', {
         class: 'btn link', type: 'button', onclick: async (e) => {
           e.target.disabled = true;
-          try { await api('/api/auth/request', { method: 'POST', body: { email, adult: true } }); toast('New code sent.'); }
+          try { await api('/api/auth/request', { method: 'POST', body: { email } }); toast('New code sent.'); }
           catch (x) { toast(x.message); }
           setTimeout(() => { e.target.disabled = false; }, 30000);
         },
@@ -198,9 +218,11 @@ async function showHome() {
     newFolderCard((f) => { location.hash = `#/folder/${f.id}`; }));
 
   render(
-    h('div', { class: 'row spread' },
-      h('h1', null, 'Your archive'),
-      h('a', { class: 'btn', href: '#/add' }, 'Add drawings')),
+    h('h1', null, 'Your archive'),
+    h('a', { class: 'add-hero', href: '#/add' },
+      h('span', { class: 'add-plus', 'aria-hidden': 'true' }, '+'),
+      h('b', null, 'Add photos'),
+      h('span', null, 'Snap a drawing or pick photos from your phone. Folders are optional.')),
     meter(),
     h('h2', null, 'Folders'),
     h('p', { class: 'muted small-text' }, 'Name folders however you like. We never ask what they mean.'),
@@ -333,6 +355,21 @@ function wireNewFolder(select, folders) {
   });
 }
 
+// Optional event: a dropdown of events used before, plus "+ New event…" to type a new one.
+function eventPicker(events, value = '') {
+  const select = h('select', { name: 'event' },
+    h('option', { value: '' }, 'No event'),
+    events.map((e) => h('option', { value: e.name, selected: e.name === value }, e.name)),
+    h('option', { value: '__new' }, '+ New event…'));
+  const input = h('input', { maxlength: 60, placeholder: 'e.g. Summer holiday 2026', 'aria-label': 'New event name', hidden: true });
+  select.addEventListener('change', () => {
+    input.hidden = select.value !== '__new';
+    if (!input.hidden) input.focus();
+  });
+  return { el: h('div', { style: 'display:grid;gap:8px' }, select, input),
+    value: () => (select.value === '__new' ? input.value.trim() : select.value) };
+}
+
 function eventInput(events, value = '') {
   const listId = 'events-list';
   const input = h('input', { name: 'event', list: listId, maxlength: 60, value, placeholder: 'e.g. Summer holiday 2026', autocomplete: 'off' });
@@ -351,7 +388,7 @@ async function showDrawing(id) {
   const name = h('input', { name: 'name', value: d.name, maxlength: 80, required: true });
   const folder = folderSelect(folders, d.folder_id);
   wireNewFolder(folder, folders);
-  const ev = eventInput(events, d.event_name || '');
+  const ev = eventPicker(events, d.event_name || '');
   const date = h('input', { type: 'date', name: 'drawn_on', value: d.drawn_on || '', max: new Date().toISOString().slice(0, 10) });
   const save = h('button', { class: 'btn', type: 'submit' }, 'Save');
   const back = d.folder_id ? `#/folder/${d.folder_id}` : '#/folder/unsorted';
@@ -367,7 +404,7 @@ async function showDrawing(id) {
             e.preventDefault(); save.disabled = true;
             try {
               await api(`/api/drawings/${d.id}`, { method: 'PATCH', body: {
-                name: name.value, folder_id: folder.value || null, event: ev.input.value, drawn_on: date.value || null,
+                name: name.value, folder_id: folder.value || null, event: ev.value(), drawn_on: date.value || null,
               } });
               toast('Saved.');
             } catch (x) { toast(x.message); }
@@ -375,14 +412,29 @@ async function showDrawing(id) {
           },
         },
         h('label', null, 'Name', name),
-        h('label', null, 'Event', h('span', { class: 'hint' }, 'Pick one you used before, or type a new one.'), ev.input, ev.list),
+        h('label', null, 'Event', h('span', { class: 'hint' }, 'Optional.'), ev.el),
         h('label', null, 'Folder', folder),
-        h('label', null, 'Date drawn', h('span', { class: 'hint' }, 'Optional.'), date),
+        h('label', null, 'Date', date),
         save),
         h('p', { class: 'muted small-text', style: 'margin-top:16px' },
           `Added ${fmtDate(d.created_at)}${d.width ? ` · ${d.width} × ${d.height}` : ''}`),
         h('div', { class: 'row', style: 'margin-top:8px' },
-          h('a', { class: 'btn ghost small', href: `/api/drawings/${d.id}/original?download=1` }, 'Download original'),
+          h('a', { class: 'btn small', href: `#/drawing/${d.id}/clean` }, '✨ Clean up'),
+          d.has_raw ? h('button', {
+            type: 'button', class: 'btn ghost small',
+            onclick: async (e) => {
+              e.target.disabled = true;
+              try {
+                const blob = await (await fetch(`/api/drawings/${d.id}/raw`)).blob();
+                const bmp = await createImageBitmap(blob);
+                const form = new FormData();
+                form.append('preview', await toJpeg(bmp, PREVIEW_EDGE, 0.82), 'preview.jpg');
+                await api(`/api/drawings/${d.id}/restore`, { method: 'POST', form });
+                toast('Original photo restored.'); showDrawing(d.id);
+              } catch (x) { toast(x.message); e.target.disabled = false; }
+            },
+          }, 'Restore original') : null,
+          h('a', { class: 'btn ghost small', href: `/api/drawings/${d.id}/original?download=1` }, 'Download'),
           confirmButton('Delete', 'Tap again to delete', async () => {
             await api(`/api/drawings/${d.id}`, { method: 'DELETE' });
             toast('Drawing deleted.'); location.hash = back;
@@ -415,6 +467,7 @@ async function prepare(file) {
   return { original, small };
 }
 
+const localToday = () => { const t = new Date(); return new Date(t - t.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const defaultName = () => `Drawing, ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
 
 async function showAdd(params) {
@@ -422,7 +475,7 @@ async function showAdd(params) {
   const room = me.limit == null ? Infinity : Math.max(0, me.limit - me.count);
 
   if (room === 0) {
-    render(h('h1', null, 'Add drawings'), meter(),
+    render(h('h1', null, 'Add photos'), meter(),
       h('div', { class: 'card', style: 'margin-top:16px' },
         h('p', null, `Your free archive holds ${me.limit} drawings, and it's full.`),
         h('p', { class: 'muted' }, 'You can export your archive and delete some drawings to make room. Paid plans with unlimited drawings are coming soon.'),
@@ -430,88 +483,258 @@ async function showAdd(params) {
     return;
   }
 
-  const folder = folderSelect(folders, params.get('folder') || '');
-  wireNewFolder(folder, folders);
-  const ev = eventInput(events);
-  const date = h('input', { type: 'date', name: 'drawn_on', max: new Date().toISOString().slice(0, 10) });
+  // Step 1: photos upload as soon as they are picked, into Unsorted.
+  // Step 2: tag them (name, folder, event, date) afterwards, or skip and sort later.
   const fileInput = h('input', { type: 'file', accept: 'image/*', multiple: true });
   const list = h('div', { class: 'uploads' });
   const note = h('p', { class: 'muted small-text' });
-  const saveBtn = h('button', { class: 'btn', type: 'button', disabled: true }, 'Save drawings');
-  let items = [];
+  const tagBox = h('div');
+  const saved = [];
+  let queue = Promise.resolve(), pending = 0, used = 0, stopped = false;
+
+  const showTagStep = () => {
+    if (pending || !saved.length) { tagBox.replaceChildren(); return; }
+    const folder = folderSelect(folders, params.get('folder') || '');
+    wireNewFolder(folder, folders);
+    const ev = eventPicker(events);
+    const today = localToday();
+    const date = h('input', { type: 'date', name: 'drawn_on', value: today, max: today });
+    const err = h('p', { class: 'err', role: 'alert' });
+    const btn = h('button', { class: 'btn', type: 'button' }, 'Done');
+    btn.addEventListener('click', async () => {
+      btn.disabled = true; err.textContent = '';
+      try {
+        for (const item of saved) {
+          const body = { name: item.name.value };
+          if (folder.value && folder.value !== '__new') body.folder_id = folder.value;
+          if (ev.value()) body.event = ev.value();
+          body.drawn_on = date.value || null;
+          await api(`/api/drawings/${item.id}`, { method: 'PATCH', body });
+        }
+        toast(`${plural(saved.length, 'photo', 'photos')} saved.`);
+        location.hash = folder.value && folder.value !== '__new' ? `#/folder/${folder.value}` : '#/folder/unsorted';
+      } catch (x) { err.textContent = x.message; btn.disabled = false; }
+    });
+    tagBox.replaceChildren(h('div', { class: 'card', style: 'margin-top:16px;display:grid;gap:14px' },
+      h('h2', { style: 'margin:0' }, `✓ ${plural(saved.length, 'photo', 'photos')} saved`),
+      h('p', { class: 'muted', style: 'margin:0' }, 'Your photos are already safe. Add details if you like, then tap Done. Everything here is optional.'),
+      h('label', null, 'Folder', folder),
+      h('label', null, 'Event', ev.el),
+      h('label', null, 'Date', date),
+      err,
+      h('div', { class: 'row' }, btn, h('button', { type: 'button', class: 'btn ghost', onclick: () => fileInput.click() }, 'Add more photos'))));
+  };
+
+  const upload = async (item) => {
+    const p = await item.ready;
+    if (!p || stopped) { pending--; showTagStep(); return; }
+    item.status.textContent = 'Uploading…';
+    const form = new FormData();
+    form.append('original', p.original, 'original.jpg');
+    form.append('preview', p.small, 'preview.jpg');
+    form.append('name', item.name.value);
+    form.append('folder_id', params.get('folder') || '');
+    form.append('drawn_on', localToday());
+    try {
+      const d = await api('/api/drawings', { method: 'POST', form });
+      item.id = d.id; saved.push(item); item.row.classList.add('done');
+      item.status.textContent = 'Saved';
+    } catch (x) {
+      item.row.classList.add('failed');
+      item.status.textContent = x.message;
+      if (x.body && x.body.code === 'limit') stopped = true;
+    }
+    pending--; showTagStep();
+  };
 
   fileInput.addEventListener('change', () => {
     const files = [...fileInput.files];
-    const free = room - items.length;
-    const take = files.slice(0, Math.max(0, free));
+    const take = files.slice(0, Math.max(0, room - used));
+    used += take.length;
     note.textContent = files.length > take.length
-      ? `Only ${plural(take.length, 'more drawing fits', 'more drawings fit')} on the free plan, so the rest were left out.` : '';
+      ? `Only ${plural(take.length, 'more photo fits', 'more photos fit')} on the free plan, so the rest were left out.` : '';
     for (const file of take) {
-      const name = h('input', { value: defaultName(), maxlength: 80, 'aria-label': 'Drawing name' });
+      const name = h('input', { value: defaultName(), maxlength: 80, 'aria-label': 'Photo name' });
       const status = h('span', { class: 'status' }, 'Preparing…');
       const img = h('img', { alt: '' });
       const row = h('div', { class: 'upload' }, img, h('div', { style: 'display:grid;gap:6px' }, name, status));
-      const item = { file, name, status, row, ready: null, done: false };
-      item.ready = prepare(file).then((p) => {
-        img.src = URL.createObjectURL(p.small); status.textContent = 'Ready'; return p;
-      }, (e) => { status.textContent = e.message; row.classList.add('failed'); item.failed = true; return null; });
-      items.push(item); list.append(row);
+      const item = { name, status, row };
+      item.ready = prepare(file).then((p) => { img.src = URL.createObjectURL(p.small); return p; },
+        (e) => { status.textContent = e.message; row.classList.add('failed'); return null; });
+      list.append(row);
+      pending++;
+      queue = queue.then(() => upload(item));
     }
     fileInput.value = '';
-    saveBtn.disabled = !items.some((i) => !i.done && !i.failed);
-    saveBtn.textContent = `Save ${plural(items.filter((i) => !i.done && !i.failed).length, 'drawing', 'drawings')}`;
-  });
-
-  saveBtn.addEventListener('click', async () => {
-    saveBtn.disabled = true; fileInput.disabled = true;
-    let saved = 0, stop = false;
-    for (const item of items) {
-      if (item.done || item.failed || stop) continue;
-      item.status.textContent = 'Saving…';
-      const p = await item.ready;
-      if (!p) continue;
-      const form = new FormData();
-      form.append('original', p.original, 'original.jpg');
-      form.append('preview', p.small, 'preview.jpg');
-      form.append('name', item.name.value);
-      form.append('folder_id', folder.value === '__new' ? '' : folder.value);
-      form.append('event', ev.input.value);
-      form.append('drawn_on', date.value);
-      try {
-        const d = await api('/api/drawings', { method: 'POST', form });
-        item.done = true; saved++; item.row.classList.add('done');
-        item.status.replaceChildren('Saved · ', h('a', { href: `#/drawing/${d.id}` }, 'open'));
-      } catch (x) {
-        item.row.classList.add('failed');
-        item.status.textContent = x.message;
-        if (x.body && x.body.code === 'duplicate') { item.done = true; }
-        if (x.body && x.body.code === 'limit') stop = true;
-        if (x.status === 401) return;
-      }
-    }
-    fileInput.disabled = false;
-    if (saved) {
-      toast(`${plural(saved, 'drawing', 'drawings')} saved.`);
-      const dest = folder.value && folder.value !== '__new' ? `#/folder/${folder.value}` : '#/folder/unsorted';
-      if (items.every((i) => i.done || i.failed)) setTimeout(() => { location.hash = dest; }, 700);
-    }
+    showTagStep();
   });
 
   render(
     h('p', null, h('a', { href: '#/' }, '← Your archive')),
-    h('h1', null, 'Add drawings'),
+    h('h1', null, 'Add photos'),
     meter(),
-    h('div', { class: 'card', style: 'margin-top:16px;display:grid;gap:14px' },
-      h('p', { class: 'muted', style: 'margin:0' }, 'These apply to every drawing you add now. All of them are optional.'),
-      h('label', null, 'Folder', folder),
-      h('label', null, 'Event', ev.input, ev.list),
-      h('label', null, 'Date drawn', date)),
-    h('label', { class: 'drop', style: 'margin-top:16px;position:relative' },
+    h('label', { class: 'drop big', style: 'margin-top:16px;position:relative' },
       fileInput,
+      h('span', { class: 'add-plus', 'aria-hidden': 'true' }, '+'),
       h('b', null, 'Take a photo or choose pictures'),
-      h('span', { class: 'muted small-text' }, 'Location and camera details are removed on your device before upload.')),
-    note, list,
-    h('div', { class: 'row', style: 'margin-top:16px' }, saveBtn));
+      h('span', { class: 'muted small-text' }, 'They upload straight away. You can tag them after. Location and camera details are removed on your device first.')),
+    note, list, tagBox);
+}
+
+// ---------- clean up a photo ----------
+// Everything runs on the device: rotate, straighten, crop, and whiten the paper so the
+// drawing looks scanned. Saving replaces the picture; the first upload is kept to restore.
+
+function paperStats(data) {
+  // Luminance histogram, then the colour of the brightest 15% (the paper) and the darkest 1% (ink).
+  const hist = new Uint32Array(256);
+  const n = data.length / 4;
+  for (let i = 0; i < data.length; i += 4) hist[(data[i] * 77 + data[i + 1] * 150 + data[i + 2] * 29) >> 8]++;
+  const at = (p) => { let c = 0; for (let v = 0; v < 256; v++) { c += hist[v]; if (c >= n * p) return v; } return 255; };
+  const lo = at(0.01), hi = at(0.85);
+  let r = 0, g = 0, b = 0, k = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (((data[i] * 77 + data[i + 1] * 150 + data[i + 2] * 29) >> 8) >= hi) { r += data[i]; g += data[i + 1]; b += data[i + 2]; k++; }
+  }
+  return { lo, paper: k ? [r / k, g / k, b / k] : [255, 255, 255] };
+}
+
+function adjust(img, stats, opt) {
+  const d = img.data;
+  const lut = [0, 1, 2].map((ch) => {
+    const t = new Uint8ClampedArray(256);
+    const white = opt.whiten ? Math.max(stats.paper[ch], stats.lo + 20) : 255;
+    const black = opt.whiten ? stats.lo * 0.8 : 0;
+    const c = 1 + opt.contrast / 100, br = opt.brightness * 1.5;
+    for (let v = 0; v < 256; v++) {
+      let x = ((v - black) / (white - black)) * 255;
+      x = (x - 128) * c + 128 + br;
+      t[v] = x;
+    }
+    return t;
+  });
+  for (let i = 0; i < d.length; i += 4) { d[i] = lut[0][d[i]]; d[i + 1] = lut[1][d[i + 1]]; d[i + 2] = lut[2][d[i + 2]]; }
+  return img;
+}
+
+// Draws the source rotated (quarter turns + straighten angle) and cropped, at the given scale.
+function compose(src, opt, scale) {
+  const q = ((opt.turns % 4) + 4) % 4;
+  const rw = q % 2 ? src.height : src.width, rh = q % 2 ? src.width : src.height;
+  const a = (opt.angle * Math.PI) / 180;
+  // Zoom in just enough that straightening leaves no empty corners.
+  const fill = Math.abs(Math.cos(a)) + Math.abs(Math.sin(a)) * Math.max(rw / rh, rh / rw);
+  const cw = Math.max(1, Math.round(rw * scale * opt.crop.w)), chh = Math.max(1, Math.round(rh * scale * opt.crop.h));
+  const canvas = document.createElement('canvas');
+  canvas.width = cw; canvas.height = chh;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, cw, chh);
+  g.translate(-opt.crop.x * rw * scale, -opt.crop.y * rh * scale);
+  g.translate((rw * scale) / 2, (rh * scale) / 2);
+  g.rotate(q * Math.PI / 2 + a);
+  g.scale(scale * fill, scale * fill);
+  g.drawImage(src, -src.width / 2, -src.height / 2);
+  return canvas;
+}
+
+async function showCleanup(id) {
+  const d = await api(`/api/drawings/${id}`);
+  render(h('p', { class: 'muted' }, 'Opening the photo…'));
+  // Start from the first upload if there is one, so cleaning twice doesn't stack.
+  const blob = await (await fetch(`/api/drawings/${id}/${d.has_raw ? 'raw' : 'original'}`)).blob();
+  const full = await createImageBitmap(blob);
+  const small = await createImageBitmap(full, { resizeWidth: Math.round(full.width * Math.min(1, 1000 / Math.max(full.width, full.height))) });
+
+  const opt = { turns: 0, angle: 0, whiten: true, brightness: 0, contrast: 10, crop: { x: 0, y: 0, w: 1, h: 1 } };
+  let stats = null;
+  const view = h('canvas', { class: 'clean-canvas' });
+  const box = h('div', { class: 'crop-box' }, ...['nw', 'ne', 'sw', 'se'].map((k) => h('span', { class: `handle ${k}`, 'data-h': k })));
+  const stage = h('div', { class: 'clean-stage' }, view, box);
+
+  // The preview shows the whole rotated photo with the crop box on top; the crop is applied on save.
+  const draw = () => {
+    const full1 = { ...opt, crop: { x: 0, y: 0, w: 1, h: 1 } };
+    const c = compose(small, full1, 1);
+    const g = c.getContext('2d');
+    const img = g.getImageData(0, 0, c.width, c.height);
+    if (!stats) stats = paperStats(img.data);
+    g.putImageData(adjust(img, stats, opt), 0, 0);
+    view.width = c.width; view.height = c.height;
+    view.getContext('2d').drawImage(c, 0, 0);
+    placeBox();
+  };
+  const placeBox = () => {
+    Object.assign(box.style, { left: `${opt.crop.x * 100}%`, top: `${opt.crop.y * 100}%`, width: `${opt.crop.w * 100}%`, height: `${opt.crop.h * 100}%` });
+  };
+
+  // Drag the box to move it, or a corner to resize it.
+  let drag = null;
+  box.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    box.setPointerCapture(e.pointerId);
+    drag = { h: e.target.dataset.h || 'move', x: e.clientX, y: e.clientY, c: { ...opt.crop } };
+  });
+  box.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const r = view.getBoundingClientRect();
+    const dx = (e.clientX - drag.x) / r.width, dy = (e.clientY - drag.y) / r.height;
+    const c = { ...drag.c }, min = 0.1;
+    if (drag.h === 'move') {
+      c.x = Math.min(1 - c.w, Math.max(0, c.x + dx)); c.y = Math.min(1 - c.h, Math.max(0, c.y + dy));
+    } else {
+      if (drag.h.includes('w')) { const nx = Math.min(c.x + c.w - min, Math.max(0, c.x + dx)); c.w += c.x - nx; c.x = nx; }
+      if (drag.h.includes('e')) c.w = Math.min(1 - c.x, Math.max(min, c.w + dx));
+      if (drag.h.includes('n')) { const ny = Math.min(c.y + c.h - min, Math.max(0, c.y + dy)); c.h += c.y - ny; c.y = ny; }
+      if (drag.h.includes('s')) c.h = Math.min(1 - c.y, Math.max(min, c.h + dy));
+    }
+    opt.crop = c; placeBox();
+  });
+  box.addEventListener('pointerup', () => { drag = null; });
+
+  const slider = (label, key, min, max) => {
+    const input = h('input', { type: 'range', min, max, step: key === 'angle' ? 0.5 : 1, value: opt[key] });
+    input.addEventListener('input', () => { opt[key] = Number(input.value); if (key === 'angle') stats = null; draw(); });
+    return h('label', null, label, input);
+  };
+  const whiten = h('input', { type: 'checkbox', checked: true });
+  whiten.addEventListener('change', () => { opt.whiten = whiten.checked; draw(); });
+  const turn = (n) => h('button', { type: 'button', class: 'btn ghost small', onclick: () => {
+    opt.turns += n; opt.crop = { x: 0, y: 0, w: 1, h: 1 }; stats = null; draw();
+  } }, n < 0 ? '↺ Rotate left' : '↻ Rotate right');
+  const err = h('p', { class: 'err', role: 'alert' });
+  const save = h('button', { type: 'button', class: 'btn' }, 'Save cleaned photo');
+  save.addEventListener('click', async () => {
+    save.disabled = true; save.textContent = 'Saving…'; err.textContent = '';
+    try {
+      const scale = Math.min(1, MAX_EDGE / Math.max(full.width, full.height));
+      const c = compose(full, opt, scale);
+      const g = c.getContext('2d');
+      g.putImageData(adjust(g.getImageData(0, 0, c.width, c.height), stats, opt), 0, 0);
+      const form = new FormData();
+      form.append('original', await toJpeg(c, MAX_EDGE, 0.92), 'original.jpg');
+      form.append('preview', await toJpeg(c, PREVIEW_EDGE, 0.82), 'preview.jpg');
+      await api(`/api/drawings/${id}/image`, { method: 'PUT', form });
+      toast('Photo cleaned up.');
+      location.hash = `#/drawing/${id}`;
+    } catch (x) { err.textContent = x.message; save.disabled = false; save.textContent = 'Save cleaned photo'; }
+  });
+
+  render(
+    h('p', null, h('a', { href: `#/drawing/${id}` }, `← ${d.name}`)),
+    h('h1', null, 'Clean up'),
+    h('div', { class: 'detail', style: 'margin-top:16px' },
+      stage,
+      h('div', { class: 'card', style: 'display:grid;gap:14px' },
+        h('p', { class: 'muted', style: 'margin:0' }, 'Drag the corners to crop. Everything happens on your device.'),
+        h('div', { class: 'row' }, turn(-1), turn(1)),
+        slider('Straighten', 'angle', -15, 15),
+        h('label', { class: 'check' }, whiten, h('span', null, 'Whiten the paper')),
+        slider('Brightness', 'brightness', -40, 40),
+        slider('Contrast', 'contrast', -30, 60),
+        err,
+        h('div', { class: 'row' }, save, h('a', { class: 'btn ghost', href: `#/drawing/${id}` }, 'Cancel')),
+        h('p', { class: 'muted small-text', style: 'margin:0' }, 'Your first photo is kept, so you can restore it any time.'))));
+  draw();
 }
 
 // ---------- search ----------
@@ -643,6 +866,7 @@ async function route() {
     if (!parts.length) await showHome();
     else if (parts[0] === 'folder' && parts[1]) await showFolder(parts[1]);
     else if (parts[0] === 'event' && parts[1]) await showEvent(parts[1]);
+    else if (parts[0] === 'drawing' && parts[1] && parts[2] === 'clean') await showCleanup(parts[1]);
     else if (parts[0] === 'drawing' && parts[1]) await showDrawing(parts[1]);
     else if (parts[0] === 'add') await showAdd(params);
     else if (parts[0] === 'search') await showSearch(params);
@@ -654,7 +878,7 @@ async function route() {
 }
 
 async function start() {
-  try { await refreshMe(); } catch { return; }
+  try { await refreshMe(); } catch (x) { if (x.status !== 401) showLoadError(x); return; }
   route();
 }
 

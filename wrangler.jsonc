@@ -6,7 +6,8 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+    // The Worker sees every request so it can count daily visitors (src/visits.js).
+    "run_worker_first": true
   },
   "d1_databases": [
     // No database_id: wrangler creates each database on the first deploy.
@@ -26,8 +27,9 @@
     { "name": "LOGIN_LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
   ],
   "vars": {
-    // "waitlist": only emails on the waitlist can create an account. "open": anyone can.
-    "SIGNUP_MODE": "open",
+    // "on": sign-in needs a 6-digit code sent by email. "off": typing the email signs you in
+    // straight away (no code, so anyone who knows an address can open that archive).
+    "EMAIL_CODES": "on",
     "MAIL_FROM": "Crayons on the Wall <hello@crayonsonthewall.com>"
   },
   // Daily clean-up of expired login codes and sessions.
@@ -38,7 +40,6 @@
   // 503 there. Add preview-only D1/R2 resources here if previews should run the archive.
   "previews": {
     "vars": {
-      "SIGNUP_MODE": "waitlist",
       "MAIL_FROM": "Crayons on the Wall <hello@crayonsonthewall.com>"
     },
     "send_email": [{ "name": "EMAIL" }],

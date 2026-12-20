@@ -1,6 +1,6 @@
 // Email sign-in with one-time codes, sessions, and email changes.
 //
-// Flow: POST /api/auth/request {email, adult} -> a 6-digit code is emailed.
+// Flow: POST /api/auth/request {email} -> a 6-digit code is emailed.
 //       POST /api/auth/verify {email, code}   -> session cookie.
 // The code is stored only as a keyed hash, expires after 10 minutes, allows 5 tries,
 // and only works in the browser that asked for it (the __Host-cotw_l cookie).
@@ -10,7 +10,6 @@ import {
   getCookie, cookie, EMAIL_RE, normEmail, readJson, deviceLabel,
 } from './util.js';
 import { sendEmail } from './email.js';
-import { getSetting } from './db.js';
 
 export const SESSION_COOKIE = '__Host-cotw_s';
 export const LOGIN_COOKIE = '__Host-cotw_l';
@@ -19,12 +18,21 @@ export const CODE_MINUTES = 10;
 const MAX_ATTEMPTS = 5;
 const MAX_CODES_PER_15_MIN = 3;
 
-const secret = (env) => {
-  if (!env.AUTH_SECRET || env.AUTH_SECRET.length < 32) throw new Error('AUTH_SECRET is not set');
-  return env.AUTH_SECRET;
-};
-const emailHash = (env, email) => hmac(secret(env), `email:${email}`);
-const codeHash = (env, id, code) => hmac(secret(env), `code:${id}:${code}`);
+// Key for hashing emails and codes. Uses the AUTH_SECRET secret when it is 32+ characters;
+// otherwise a random key is made once and kept in the database, so sign-in works with no setup.
+let cachedKey = null;
+async function secret(env) {
+  if (env.AUTH_SECRET && env.AUTH_SECRET.length >= 32) return env.AUTH_SECRET;
+  if (cachedKey) return cachedKey;
+  const fresh = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  await env.DB.prepare(`INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES ('auth_key', ?1, ?2)`)
+    .bind(fresh, now()).run();
+  const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = 'auth_key'`).first();
+  cachedKey = row.value;
+  return cachedKey;
+}
+const emailHash = async (env, email) => hmac(await secret(env), `email:${email}`);
+const codeHash = async (env, id, code) => hmac(await secret(env), `code:${id}:${code}`);
 
 const sixDigits = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0');
 
@@ -34,21 +42,6 @@ async function ipAllowed(request, env) {
   const ip = request.headers.get('cf-connecting-ip') || 'local';
   const { success } = await env.LOGIN_LIMITER.limit({ key: ip });
   return success;
-}
-
-// Who may create a new account. "waitlist" (the default) lets in only emails that are
-// on the waitlist; "open" lets anyone in. Existing accounts can always sign in.
-async function mayCreateAccount(env, email) {
-  // The owner's own address (the ADMIN_EMAIL secret) never needs to be on the waitlist.
-  if (env.ADMIN_EMAIL && normEmail(env.ADMIN_EMAIL) === email) return true;
-  if ((await getSetting(env, 'signup_mode', env.SIGNUP_MODE || 'waitlist')) === 'open') return true;
-  if (!env.WAITLIST) return false;
-  try {
-    const row = await env.WAITLIST.prepare('SELECT 1 FROM signups WHERE email = ?1').bind(email).first();
-    return !!row;
-  } catch {
-    return false;
-  }
 }
 
 export async function issueCode(env, { email, purpose, accountId = null, newEmail = null }) {
@@ -102,29 +95,38 @@ If you didn't ask for this, you can ignore this email.
 Crayons on the Wall
 https://crayonsonthewall.com`;
 
+// Signs the browser in as this email, creating the account on first sign-in.
+async function startSession(request, env, email, extra = {}) {
+  let account = await env.DB.prepare('SELECT id FROM accounts WHERE email = ?1').bind(email).first();
+  if (!account) {
+    account = { id: newId() };
+    await env.DB.prepare('INSERT INTO accounts (id, email, plan, created_at) VALUES (?1, ?2, ?3, ?4)')
+      .bind(account.id, email, 'free', now()).run();
+  }
+
+  const token = newToken();
+  await env.DB.prepare(
+    `INSERT INTO sessions (id, token_hash, account_id, device, created_at, last_seen_at, expires_at)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6)`
+  ).bind(newId(), await sha256(token), account.id, deviceLabel(request.headers.get('user-agent') || ''),
+    now(), addDays(SESSION_DAYS)).run();
+
+  const headers = new Headers({ 'content-type': 'application/json', 'cache-control': 'no-store' });
+  headers.append('set-cookie', cookie(SESSION_COOKIE, token, SESSION_DAYS * 86400));
+  headers.append('set-cookie', cookie(LOGIN_COOKIE, '', 0));
+  return new Response(JSON.stringify({ ok: true, ...extra }), { headers });
+}
+
+// EMAIL_CODES "off" (wrangler.jsonc): no code, the email alone signs in. Set it to "on" to bring codes back.
+const codesOn = (env) => String(env.EMAIL_CODES || 'on').toLowerCase() !== 'off';
+
 export async function requestCode(request, env) {
   const d = await readJson(request);
   if (!d) return error(400, 'bad request');
   const email = normEmail(d.email);
   if (!EMAIL_RE.test(email)) return error(400, 'Please enter a valid email address.');
-  if (d.adult !== true) return error(400, 'Accounts are for adults. Please confirm you are 18 or older.');
   if (!(await ipAllowed(request, env))) return error(429, 'Too many tries. Please wait a minute.');
-
-  const account = await env.DB.prepare('SELECT id FROM accounts WHERE email = ?1').bind(email).first();
-  if (!account && !(await mayCreateAccount(env, email))) {
-    // Same answer as a normal request, so the page never reveals who has an account.
-    // The email explains how to get in instead of carrying a code.
-    await sendEmail(env, {
-      to: email,
-      subject: 'Crayons on the Wall is invite-only for now',
-      text: `Someone (hopefully you) tried to sign in to Crayons on the Wall with this address.
-
-We're opening the archive to families on our waitlist first. Join it at https://crayonsonthewall.com and we'll invite you soon.
-
-If you didn't ask for this, you can ignore this email.`,
-    });
-    return json({ ok: true });
-  }
+  if (!codesOn(env)) return startSession(request, env, email, { signed_in: true });
 
   const issued = await issueCode(env, { email, purpose: 'login' });
   if (issued.limited) return error(429, 'We sent a few codes already. Please wait 15 minutes, or use the newest code.');
@@ -144,25 +146,7 @@ export async function verifyCode(request, env) {
   const result = await checkCode(env, request, email, 'login', d.code);
   if (result.error) return error(400, result.error);
 
-  let account = await env.DB.prepare('SELECT id FROM accounts WHERE email = ?1').bind(email).first();
-  if (!account) {
-    if (!(await mayCreateAccount(env, email))) return error(403, 'not allowed');
-    account = { id: newId() };
-    await env.DB.prepare('INSERT INTO accounts (id, email, plan, created_at) VALUES (?1, ?2, ?3, ?4)')
-      .bind(account.id, email, 'free', now()).run();
-  }
-
-  const token = newToken();
-  await env.DB.prepare(
-    `INSERT INTO sessions (id, token_hash, account_id, device, created_at, last_seen_at, expires_at)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6)`
-  ).bind(newId(), await sha256(token), account.id, deviceLabel(request.headers.get('user-agent') || ''),
-    now(), addDays(SESSION_DAYS)).run();
-
-  const headers = new Headers({ 'content-type': 'application/json', 'cache-control': 'no-store' });
-  headers.append('set-cookie', cookie(SESSION_COOKIE, token, SESSION_DAYS * 86400));
-  headers.append('set-cookie', cookie(LOGIN_COOKIE, '', 0));
-  return new Response(JSON.stringify({ ok: true }), { headers });
+  return startSession(request, env, email);
 }
 
 // Returns {account, session} for a valid session cookie, or null.

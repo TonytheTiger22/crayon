@@ -1,4 +1,4 @@
-// Crayons on the Wall admin page. Shows accounts, counts and the waitlist;
+// Crayons on the Wall admin page. Shows accounts, counts, visitors and coupons;
 // it never shows families' drawings or the names they gave them.
 'use strict';
 
@@ -36,10 +36,32 @@ function toast(msg) {
   toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
 }
 
+// fetch with a time limit, so a stuck request shows an error instead of loading forever.
+async function fetchWithin(path, opts, ms = 20000) {
+  const ac = new AbortController();
+  const t = setTimeout(() => ac.abort(), ms);
+  try { return await fetch(path, { ...opts, signal: ac.signal }); }
+  catch (x) {
+    const e = new Error(x.name === 'AbortError'
+      ? `The server took more than ${ms / 1000} seconds to answer (${path}).`
+      : `Couldn't reach the server (${path}). Check your connection, or turn off browser shields or ad blockers for this site.`);
+    e.status = 0; e.body = {}; throw e;
+  } finally { clearTimeout(t); }
+}
+
+// Shown instead of an endless "Loading…" when the first request fails.
+function showLoadError(x) {
+  const status = x && x.status ? ` (error ${x.status})` : '';
+  render(h('div', { class: 'narrow card' },
+    h('h1', null, 'This page could not load'),
+    h('p', null, ((x && x.message) || 'Something went wrong.') + status),
+    h('button', { type: 'button', class: 'btn', onclick: () => location.reload() }, 'Try again')));
+}
+
 async function api(path, { method = 'GET', body } = {}) {
   const opts = { method, headers: {}, credentials: 'same-origin' };
   if (body !== undefined) { opts.body = JSON.stringify(body); opts.headers['content-type'] = 'application/json'; }
-  const res = await fetch(path, opts);
+  const res = await fetchWithin(path, opts);
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && !['/api/admin/login', '/api/admin/code/verify'].includes(path)) { signedIn = false; showLogin(); throw new Error('Please sign in.'); }
   if (!res.ok) { const e = new Error(data.error || 'Something went wrong.'); e.status = res.status; throw e; }
@@ -139,67 +161,60 @@ function showPasswordLogin(message) {
 async function showOverview() {
   const s = await api('/api/admin/stats');
   const stat = (n, label) => h('div', { class: 'stat' }, h('b', null, n ?? '–'), h('span', null, label));
+  const visits = s.visits || [];
+  const countries = s.countries || [];
+  const globeBox = h('div', { class: 'globe' });
+  const today = new Date().toISOString().slice(0, 10);
+  const todayRow = visits.find((v) => v.day === today);
+  const sum = (n) => visits.slice(0, n).reduce((t, v) => t + v.visitors, 0);
+  const max = Math.max(1, ...visits.map((v) => v.visitors));
   render(
     h('h1', null, 'Overview'),
     h('div', { class: 'stats' },
+      stat(todayRow ? todayRow.visitors : 0, 'visitors today'),
+      stat(sum(7), 'visitors, last 7 days'),
+      stat(sum(30), 'visitors, last 30 days'),
       stat(s.accounts, 'accounts'),
       stat(s.new_7d, 'new accounts, last 7 days'),
       stat(s.new_30d, 'new accounts, last 30 days'),
       stat(s.active_7d, 'active in the last 7 days'),
       stat(s.drawings, 'drawings stored'),
       stat(fmtBytes(s.storage_bytes), 'storage used'),
-      stat(s.at_free_limit, 'free accounts at the 20-drawing limit'),
-      stat(s.waitlist, 'on the waitlist'),
-      stat(s.waitlist_7d, 'joined the waitlist, last 7 days')),
+      stat(s.at_free_limit, 'free accounts at the 20-drawing limit')),
+
+    h('h2', null, 'Daily visitors'),
+    visits.length
+      ? h('table', { class: 'visits' },
+          h('thead', null, h('tr', null, h('th', null, 'Day'), h('th', null, 'Visitors'), h('th', null, 'Page views'), h('th'))),
+          h('tbody', null, visits.map((v) => h('tr', null,
+            h('td', null, new Date(v.day + 'T12:00:00Z').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })),
+            h('td', null, v.visitors),
+            h('td', null, v.views),
+            h('td', { class: 'bar-cell' }, h('span', { class: 'bar', style: `width:${Math.round((v.visitors / max) * 100)}%` }))))))
+      : h('p', { class: 'muted' }, 'No visitors counted yet. Counting starts once this update is live.'),
+    h('p', { class: 'muted small-text' }, 'Days run midnight to midnight UTC. Visitors are counted without cookies; bots are left out.'),
+    h('h2', null, 'Where visitors come from'),
+    h('div', { class: 'globe-row' },
+      globeBox,
+      countries.length
+        ? h('ol', { class: 'countries' }, countries.slice(0, 15).map((c) =>
+            h('li', null, h('span', null, countryName(c.country)), h('b', null, c.visitors))))
+        : h('p', { class: 'muted' }, 'No countries yet.')),
+    h('p', { class: 'muted small-text' }, 'Last 30 days. Countries glow brighter the more visitors they send. Drag to turn the globe.'),
     h('h2', null, 'Plans'),
     s.plans.length
       ? h('ul', { class: 'chips' }, s.plans.map((p) => h('li', null, h('span', { class: 'chip' }, p.plan, ' ', h('small', null, p.n)))))
       : h('p', { class: 'muted' }, 'No accounts yet.'),
     h('p', { class: 'muted small-text', style: 'margin-top:24px' },
       'Admin shows accounts and counts only. Families’ drawings, folder names and events are not visible here.'));
+  if (window.CrayonGlobe) {
+    CrayonGlobe.mount(globeBox, Object.fromEntries(countries.map((c) => [c.country, c.visitors])))
+      .catch(() => globeBox.replaceChildren(h('p', { class: 'muted' }, 'The globe could not load.')));
+  }
 }
 
-// ---------- waitlist ----------
-
-async function showWaitlist(params) {
-  const q = params.get('q') || '';
-  const { signups } = await api(`/api/admin/waitlist?q=${encodeURIComponent(q)}`);
-  const search = h('input', { type: 'search', value: q, placeholder: 'Email, name or country', 'aria-label': 'Search the waitlist' });
-  const rows = signups.map((s) => {
-    const tr = h('tr', null,
-      h('td', null, s.email),
-      h('td', null, s.name || ''),
-      h('td', null, s.role || ''),
-      h('td', null, s.country || ''),
-      h('td', null, (s.interests || '').split(',').filter(Boolean).join(', ')),
-      h('td', null, fmtDate(s.created_at)),
-      h('td', null, h('span', { class: `pill${s.has_account ? '' : ' no'}` }, s.has_account ? 'Has account' : 'Not yet')),
-      h('td', null, h('div', { class: 'row' },
-        s.has_account ? null : h('button', {
-          type: 'button', class: 'btn ghost small',
-          onclick: async (e) => {
-            e.target.disabled = true;
-            try { await api('/api/admin/invite', { method: 'POST', body: { email: s.email } }); toast(`Invite sent to ${s.email}.`); e.target.textContent = 'Invited'; }
-            catch (x) { toast(x.message); e.target.disabled = false; }
-          },
-        }, 'Send invite'),
-        confirmButton('Remove', 'Tap again', async () => {
-          await api('/api/admin/waitlist', { method: 'DELETE', body: { email: s.email } });
-          tr.remove(); toast('Removed from the waitlist.');
-        }))));
-    return tr;
-  });
-  render(
-    h('div', { class: 'row spread' }, h('h1', null, 'Waitlist'),
-      h('a', { class: 'btn ghost small', href: '/api/admin/waitlist.csv', download: '' }, 'Download CSV')),
-    h('form', { style: 'margin-top:16px;max-width:520px', onsubmit: (e) => { e.preventDefault(); location.hash = `#/waitlist?q=${encodeURIComponent(search.value)}`; } },
-      h('div', { class: 'row' }, search, h('button', { class: 'btn small', type: 'submit' }, 'Search'))),
-    h('p', { class: 'muted', style: 'margin-top:12px' }, `${signups.length} ${signups.length === 1 ? 'person' : 'people'}`),
-    signups.length ? h('div', { class: 'tablewrap' }, h('table', null,
-      h('thead', null, h('tr', null, ['Email', 'Name', 'Role', 'Country', 'Interests', 'Joined', 'Archive', ''].map((t) => h('th', null, t)))),
-      h('tbody', null, rows))) : h('p', { class: 'empty' }, 'Nobody here yet.'),
-    h('p', { class: 'muted small-text', style: 'margin-top:12px' }, '“Send invite” emails them a link to sign in at /app/. Removing someone deletes their waitlist entry for good.'));
-}
+const regionNames = (() => { try { return new Intl.DisplayNames(undefined, { type: 'region' }); } catch { return null; } })();
+const countryName = (code) => { try { return (regionNames && regionNames.of(code)) || code; } catch { return code; } };
 
 // ---------- accounts ----------
 
@@ -336,22 +351,25 @@ async function showCoupons() {
 
 async function showSettings() {
   const [settings, { entries }] = await Promise.all([api('/api/admin/settings'), api('/api/admin/audit')]);
-  const mode = (value, title, text) => {
-    const input = h('input', { type: 'radio', name: 'mode', value, checked: settings.signup_mode === value });
-    input.addEventListener('change', async () => {
-      try { await api('/api/admin/settings', { method: 'POST', body: { signup_mode: value } }); toast('Saved.'); }
-      catch (x) { toast(x.message); }
-    });
-    return h('label', { class: 'check' }, input, h('span', null, h('b', null, title), h('br'), h('span', { class: 'muted small-text' }, text)));
-  };
   render(
     h('h1', null, 'Settings'),
-    h('section', { class: 'block card' },
-      h('h2', { style: 'margin-top:0' }, 'Who can create an account'),
-      h('div', { style: 'display:grid;gap:12px' },
-        mode('waitlist', 'Waitlist only', 'Only email addresses on the waitlist can create an account. Others get a “join the waitlist” email.'),
-        mode('open', 'Anyone', 'Anyone with an email address can create an account at /app/.')),
-      h('p', { class: 'muted small-text', style: 'margin-top:12px' }, 'People who already have an account can always sign in.')),
+    (() => {
+      const to = h('input', { type: 'email', placeholder: 'you@gmail.com', 'aria-label': 'Send test email to' });
+      const out = h('pre', { class: 'smtp-log', hidden: true });
+      const btn = h('button', { type: 'button', class: 'btn small' }, 'Send test email');
+      btn.addEventListener('click', async () => {
+        btn.disabled = true; out.hidden = false; out.textContent = 'Sending…';
+        try {
+          const r = await api('/api/admin/test-email', { method: 'POST', body: { to: to.value } });
+          out.textContent = (r.ok ? 'Accepted by the mail server. Check the inbox and spam.\n\n' : 'Not sent.\n\n') + r.log.join('\n');
+        } catch (x) { out.textContent = x.message; }
+        btn.disabled = false;
+      });
+      return h('section', { class: 'block card' },
+        h('h2', { style: 'margin-top:0' }, 'Test email'),
+        h('p', null, 'Sends a test email through the hello@ mailbox and shows what the mail server said.'),
+        h('div', { class: 'row' }, to, btn), out);
+    })(),
     h('section', { class: 'block card' },
       h('h2', { style: 'margin-top:0' }, 'Test the archive yourself'),
       h('p', null, 'Open the archive signed in as your own account, without an emailed code. This only works for the address in the ADMIN_EMAIL secret, never for anyone else.'),
@@ -379,14 +397,13 @@ async function route() {
   const params = new URLSearchParams(query || '');
   try {
     if (path === '/' || path === '') await showOverview();
-    else if (path === '/waitlist') await showWaitlist(params);
     else if (path === '/accounts') await showAccounts(params);
     else if (path === '/coupons') await showCoupons();
     else if (path === '/settings') await showSettings();
     else location.hash = '#/';
   } catch (x) {
     if (x.status === 503) { topnav.hidden = true; render(h('div', { class: 'narrow card' }, h('h1', null, 'Admin is off'), h('p', null, x.message))); }
-    else if (signedIn) render(h('p', { class: 'empty' }, x.message));
+    else if (signedIn) showLoadError(x);
   }
 }
 
@@ -401,5 +418,6 @@ window.addEventListener('hashchange', route);
   try { await api('/api/admin/stats'); signedIn = true; route(); }
   catch (x) {
     if (x.status === 503) render(h('div', { class: 'narrow card' }, h('h1', null, 'Admin is off'), h('p', null, x.message)));
+    else if (x.message !== 'Please sign in.') showLoadError(x);
   }
 })();

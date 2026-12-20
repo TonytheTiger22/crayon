@@ -37,7 +37,7 @@ main{max-width:1100px;margin:0 auto;padding:24px max(4vw,14px) 80px;outline:none
 form{display:grid;gap:12px}
 label{font-weight:600;display:grid;gap:6px}
 label .hint{font-weight:400;color:var(--soft);font-size:14px}
-input[type=text],input[type=email],input[type=date],input[type=search],input:not([type]),select{font:16px "DM Sans",sans-serif;min-height:46px;padding:0 12px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--ink);width:100%}
+input[type=text],input[type=email],input[type=password],input[type=number],input[type=date],input[type=search],input:not([type]),select{font:16px "DM Sans",sans-serif;min-height:46px;padding:0 12px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--ink);width:100%}
 input:focus,select:focus{border-color:var(--blue);outline:none}
 .check{display:flex;gap:10px;align-items:flex-start;font-weight:400}
 .check input{width:22px;height:22px;margin-top:1px;accent-color:var(--red);flex:none}
@@ -97,3 +97,23 @@ section.block{margin-top:28px}
 
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:12px;padding:10px 18px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
 #toast.show{opacity:1}
+
+.add-hero{display:grid;justify-items:center;gap:6px;margin:18px 0 8px;padding:28px 20px;border-radius:22px;background:var(--red);color:#fff;text-decoration:none;text-align:center;box-shadow:0 8px 24px rgba(201,79,109,.25)}
+.add-hero:hover{filter:brightness(1.06)}
+.add-hero b{font:600 26px Fraunces,Georgia,serif}
+.add-hero span{opacity:.92;font-size:15px}
+.add-hero .add-plus{background:rgba(255,255,255,.22);color:#fff}
+.add-plus{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--pink);color:var(--red);font-size:32px;line-height:1;font-weight:500}
+.drop.big{padding:40px 24px}
+.drop.big b{font-size:20px}
+.options summary{cursor:pointer;font-weight:600}
+
+.clean-stage{position:relative;line-height:0;touch-action:none;user-select:none}
+.clean-canvas{width:100%;height:auto;border-radius:10px;background:#fff;box-shadow:0 10px 24px rgba(90,70,140,.12)}
+.crop-box{position:absolute;border:2px solid #fff;outline:9999px solid rgba(30,25,45,.45);box-shadow:0 0 0 1px rgba(0,0,0,.4);cursor:move;touch-action:none}
+.clean-stage{overflow:hidden;border-radius:10px}
+.crop-box .handle{position:absolute;width:22px;height:22px;background:#fff;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.crop-box .nw{left:-11px;top:-11px;cursor:nwse-resize}.crop-box .ne{right:-11px;top:-11px;cursor:nesw-resize}
+.crop-box .sw{left:-11px;bottom:-11px;cursor:nesw-resize}.crop-box .se{right:-11px;bottom:-11px;cursor:nwse-resize}
+input[type=range]{width:100%}
+.drop.big .add-plus{width:76px;height:76px;font-size:48px}
