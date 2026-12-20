@@ -1,7 +1,10 @@
 // Sends transactional email (login codes and account notices).
-// Default: Cloudflare Email Service through the EMAIL binding.
-// If a POSTMARK_TOKEN secret is set, Postmark is used instead.
+// If an SMTP_PASSWORD secret is set, mail goes through that mailbox over SMTP
+// (Namecheap Private Email by default; see src/smtp.js).
+// Otherwise: Postmark if POSTMARK_TOKEN is set, else Cloudflare Email Service (EMAIL binding).
 // In local development (DEV_LOG_EMAIL = "1") messages are printed to the console.
+
+import { sendSmtp } from './smtp.js';
 
 export class EmailUnavailable extends Error {}
 
@@ -9,7 +12,7 @@ export async function sendEmail(env, opts) {
   try {
     await send(env, opts);
   } catch (e) {
-    console.error('email send failed', e && e.code);
+    console.error('email send failed', e && e.message);
     throw new EmailUnavailable('email not sent');
   }
 }
@@ -19,6 +22,11 @@ async function send(env, { to, subject, text }) {
 
   if (env.DEV_LOG_EMAIL === '1') {
     console.log(`[dev email] to=${to} subject=${subject}\n${text}`);
+    return;
+  }
+
+  if (env.SMTP_PASSWORD) {
+    await sendSmtp(env, { from, to, subject, text });
     return;
   }
 
