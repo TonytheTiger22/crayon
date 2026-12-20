@@ -1,0 +1,16 @@
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;margin-top:16px}
+.stat{background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:16px}
+.stat b{display:block;font-family:Fraunces,Georgia,serif;font-size:30px;font-weight:600;line-height:1.1}
+.stat span{color:var(--soft);font-size:14px}
+.tablewrap{overflow-x:auto;margin-top:14px;background:var(--panel);border:2px solid var(--line);border-radius:14px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
+th{font-size:13px;color:var(--soft);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right}
+td .row{flex-wrap:nowrap}
+td select{min-height:36px;width:auto}
+.pill{display:inline-block;border-radius:99px;padding:1px 10px;font-size:13px;font-weight:600;background:var(--mint)}
+.pill.no{background:var(--line)}
+.top nav .btn.small{min-height:34px}
+@media(max-width:700px){.top nav{flex-wrap:wrap;gap:10px}}

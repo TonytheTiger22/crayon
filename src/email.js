@@ -3,7 +3,18 @@
 // If a POSTMARK_TOKEN secret is set, Postmark is used instead.
 // In local development (DEV_LOG_EMAIL = "1") messages are printed to the console.
 
-export async function sendEmail(env, { to, subject, text }) {
+export class EmailUnavailable extends Error {}
+
+export async function sendEmail(env, opts) {
+  try {
+    await send(env, opts);
+  } catch (e) {
+    console.error('email send failed', e && e.code);
+    throw new EmailUnavailable('email not sent');
+  }
+}
+
+async function send(env, { to, subject, text }) {
   const from = env.MAIL_FROM || 'Crayons on the Wall <hello@crayonsonthewall.com>';
 
   if (env.DEV_LOG_EMAIL === '1') {

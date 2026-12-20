@@ -7,13 +7,14 @@ import { zipStream } from './zip.js';
 import { sendEmail } from './email.js';
 import { SESSION_COOKIE } from './auth.js';
 
-export const PLAN_LIMITS = { free: 20 };
+// Drawings each plan keeps; null = unlimited. Paid plans are set by hand from the admin page until billing exists.
+export const PLAN_LIMITS = { free: 20, archive: null, family: null };
 export const COLOURS = ['sun', 'pink', 'sky', 'mint', 'purple', 'wall'];
 const MAX_ORIGINAL = 20 * 1024 * 1024;
 const MAX_PREVIEW = 2 * 1024 * 1024;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-const limitFor = (plan) => PLAN_LIMITS[plan] ?? null;
+const limitFor = (plan) => (plan in PLAN_LIMITS ? PLAN_LIMITS[plan] : PLAN_LIMITS.free);
 const originalKey = (accountId, id) => `${accountId}/${id}/original.jpg`;
 const previewKey = (accountId, id) => `${accountId}/${id}/preview.jpg`;
 
@@ -33,6 +34,7 @@ export async function me(env, ctx) {
   return json({
     email: ctx.account.email,
     plan: ctx.account.plan,
+    plan_until: ctx.account.plan_until,
     limit: limitFor(ctx.account.plan),
     count,
     created_at: ctx.account.created_at,
@@ -367,7 +369,12 @@ export async function deleteAccount(request, env, ctx) {
   if (!d || String(d.confirm || '').trim().toLowerCase() !== ctx.account.email) {
     return error(400, 'Type your email address to confirm.');
   }
-  const id = ctx.account.id;
+  await deleteAccountData(env, ctx.account.id, ctx.account.email);
+  return json({ ok: true }, 200, { 'set-cookie': cookie(SESSION_COOKIE, '', 0) });
+}
+
+// Deletes an account, its catalogue, its sessions and every stored file, and tells the owner.
+export async function deleteAccountData(env, id, email) {
   await deleteAllFiles(env, id);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM drawings WHERE account_id = ?1').bind(id),
@@ -378,11 +385,10 @@ export async function deleteAccount(request, env, ctx) {
     env.DB.prepare('DELETE FROM accounts WHERE id = ?1').bind(id),
   ]);
   await sendEmail(env, {
-    to: ctx.account.email,
+    to: email,
     subject: 'Your Crayons on the Wall account is deleted',
     text: `Your Crayons on the Wall account, its drawings and its folders have been deleted.
 
 Thank you for trying Crayons on the Wall.`,
   }).catch(() => {});
-  return json({ ok: true }, 200, { 'set-cookie': cookie(SESSION_COOKIE, '', 0) });
 }

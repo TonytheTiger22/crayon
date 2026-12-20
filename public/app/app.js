@@ -536,6 +536,23 @@ async function showSearch(params) {
 
 // ---------- settings ----------
 
+const planName = (p) => ({ free: 'Free plan', archive: 'Archive plan', family: 'Family Pass' })[p] || p;
+
+function couponForm() {
+  const code = h('input', { 'aria-label': 'Coupon code', placeholder: 'Coupon code', autocomplete: 'off', autocapitalize: 'characters', maxlength: 32, required: true });
+  const err = h('p', { class: 'err', role: 'alert' });
+  return h('form', {
+    style: 'margin-top:12px',
+    onsubmit: async (e) => {
+      e.preventDefault(); err.textContent = '';
+      try {
+        const r = await api('/api/coupon', { method: 'POST', body: { code: code.value } });
+        toast(`Coupon applied: ${planName(r.plan)}.`); showSettings();
+      } catch (x) { err.textContent = x.message; }
+    },
+  }, h('label', null, 'Have a coupon?', h('div', { class: 'row' }, code, h('button', { class: 'btn small', type: 'submit' }, 'Apply'))), err);
+}
+
 async function showSettings() {
   const [{ sessions }] = await Promise.all([api('/api/sessions'), refreshMe()]);
 
@@ -585,9 +602,12 @@ async function showSettings() {
       emailBox),
     h('section', { class: 'block card' },
       h('h2', { style: 'margin-top:0' }, 'Plan'),
-      h('p', null, me.limit == null ? 'Unlimited archive.' : `Free plan: up to ${me.limit} drawings.`),
+      h('p', null, me.limit == null
+        ? `${planName(me.plan)}: unlimited drawings${me.plan_until ? `, until ${fmtDate(me.plan_until)}` : ''}.`
+        : `Free plan: up to ${me.limit} drawings.`),
       meter(),
-      h('p', { class: 'muted small-text' }, 'Paid plans with unlimited drawings are coming soon.')),
+      me.plan_until ? h('p', { class: 'muted small-text' }, 'After that you go back to the free plan. Nothing is deleted.') : null,
+      couponForm()),
     h('section', { class: 'block card' },
       h('h2', { style: 'margin-top:0' }, 'Signed-in devices'),
       deviceList,

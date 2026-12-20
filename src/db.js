@@ -7,6 +7,7 @@ export const STATEMENTS = [
     id TEXT PRIMARY KEY,
     email TEXT NOT NULL UNIQUE,
     plan TEXT NOT NULL DEFAULT 'free',
+    plan_until TEXT,
     created_at TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY,
@@ -58,7 +59,49 @@ export const STATEMENTS = [
     created_at TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS drawings_account ON drawings(account_id, created_at)`,
   `CREATE INDEX IF NOT EXISTS drawings_hash ON drawings(account_id, sha256)`,
+  // Admin: settings changed from the admin page, admin sessions, failed logins, and a log of admin actions.
+  // Coupons give a plan for free, for a number of days or for good.
+  `CREATE TABLE IF NOT EXISTS coupons (
+    code TEXT PRIMARY KEY,
+    plan TEXT NOT NULL,
+    days INTEGER,
+    max_uses INTEGER,
+    uses INTEGER NOT NULL DEFAULT 0,
+    expires_at TEXT,
+    note TEXT,
+    disabled INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS coupon_redemptions (
+    code TEXT NOT NULL,
+    account_id TEXT NOT NULL,
+    redeemed_at TEXT NOT NULL,
+    PRIMARY KEY (code, account_id))`,
+  `CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS admin_sessions (
+    id TEXT PRIMARY KEY,
+    token_hash TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS admin_attempts (
+    ip_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS admin_attempts_ip ON admin_attempts(ip_hash, created_at)`,
+  `CREATE TABLE IF NOT EXISTS admin_audit (
+    id TEXT PRIMARY KEY,
+    action TEXT NOT NULL,
+    target TEXT,
+    detail TEXT,
+    created_at TEXT NOT NULL)`,
 ];
+
+// A setting saved from the admin page wins over the value in wrangler.jsonc.
+export async function getSetting(env, key, fallback) {
+  const row = await env.DB.prepare('SELECT value FROM settings WHERE key = ?1').bind(key).first();
+  return row ? row.value : fallback;
+}
 
 let ready = false;
 
@@ -66,5 +109,7 @@ let ready = false;
 export async function ensureSchema(db) {
   if (ready) return;
   await db.batch(STATEMENTS.map((s) => db.prepare(s)));
+  // Columns added after the first release of a table.
+  await db.prepare('ALTER TABLE accounts ADD COLUMN plan_until TEXT').run().catch(() => {});
   ready = true;
 }
