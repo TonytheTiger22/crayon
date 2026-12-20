@@ -32,5 +32,18 @@
   },
   // Daily clean-up of expired login codes and sessions.
   "triggers": { "crons": ["17 3 * * *"] },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Pull-request previews (`wrangler preview`). They get no database or storage bindings,
+  // so a preview can never read or write real families' data; the archive API answers
+  // 503 there. Add preview-only D1/R2 resources here if previews should run the archive.
+  "previews": {
+    "vars": {
+      "SIGNUP_MODE": "waitlist",
+      "MAIL_FROM": "Crayons on the Wall <hello@crayonsonthewall.com>"
+    },
+    "send_email": [{ "name": "EMAIL" }],
+    "ratelimits": [
+      { "name": "LOGIN_LIMITER", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }
+    ]
+  }
 }

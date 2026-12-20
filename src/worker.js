@@ -54,6 +54,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/api/join') {
       if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
+      if (!env.WAITLIST) return json({ error: 'not available in this preview' }, 503);
       return join(request, env);
     }
     if (url.pathname.startsWith('/api/')) return api(request, env, url);
@@ -62,6 +63,7 @@ export default {
 
   // Daily clean-up of expired login codes and sessions (cron trigger in wrangler.jsonc).
   async scheduled(event, env) {
+    if (!env.DB) return;
     await ensureSchema(env.DB);
     await cleanup(env);
   },

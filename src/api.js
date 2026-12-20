@@ -17,6 +17,9 @@ export async function api(request, env, url) {
     if (origin !== url.origin) return error(403, 'forbidden');
   }
 
+  // Previews have no database or storage on purpose (see wrangler.jsonc).
+  if (!env.DB || !env.DRAWINGS) return error(503, 'The archive is not available in this preview.');
+
   try {
     await ensureSchema(env.DB);
 
