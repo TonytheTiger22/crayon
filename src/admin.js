@@ -120,10 +120,11 @@ async function stats(env) {
     env.DB.prepare(`SELECT CASE WHEN plan_until <= ?1 THEN 'free' ELSE plan END AS plan, COUNT(*) AS n
       FROM accounts GROUP BY 1 ORDER BY 1`).bind(now()).all(),
   ]);
+  const signups = (await env.DB.prepare('SELECT email, created_at FROM accounts ORDER BY created_at DESC LIMIT 50').all()).results;
   let visits = [], countries = [];
   try { [visits, countries] = await Promise.all([visitStats(env), countryStats(env)]); } catch { /* no visits yet */ }
   return json({
-    visits, countries,
+    visits, countries, signups,
     accounts: accounts.n, new_7d: newWeek.n, new_30d: newMonth.n, active_7d: active.n,
     drawings: drawings.n, storage_bytes: drawings.bytes, at_free_limit: atCap.n,
     plans: plans.results,

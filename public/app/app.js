@@ -1,4 +1,4 @@
-// Crayons on the Wall archive dashboard. Plain JavaScript, no third-party code.
+// Crayons on the Wall collection dashboard. Plain JavaScript, no third-party code.
 // All text the parent typed is put on the page with textContent, never as HTML.
 'use strict';
 
@@ -144,7 +144,7 @@ function showSignIn(prefill = '') {
 
   render(h('div', { class: 'narrow card' },
     h('h1', null, 'Sign in'),
-    h('p', { class: 'muted' }, 'Sign in with your email address. No password needed. New here? Your archive is created the first time you sign in.'),
+    h('p', { class: 'muted' }, 'Sign in with your email address. No password needed. New here? Your collection is created the first time you sign in.'),
     form,
     h('p', { class: 'muted small-text' }, 'We never ask for details about your children. ', h('a', { href: '/privacy', target: '_blank' }, 'Privacy notice'), '.')));
   email.focus();
@@ -163,10 +163,15 @@ function showCode(email) {
       } catch (x) { err.textContent = x.message; btn.disabled = false; code.select(); }
     },
   }, code, err, btn);
+  // Signs in by itself once all 6 digits are in (typed, pasted or filled in by the phone).
+  code.addEventListener('input', () => {
+    code.value = code.value.replace(/\D/g, '').slice(0, 6);
+    if (code.value.length === 6 && !btn.disabled) form.requestSubmit();
+  });
 
   render(h('div', { class: 'narrow card' },
     h('h1', null, 'Check your email'),
-    h('p', { class: 'muted' }, `If ${email} can sign in, a code is on its way. It works for 10 minutes. After that, this device stays signed in for 30 days.`),
+    h('p', { class: 'muted' }, `We sent an email to ${email}. Tap the button in it, or type the 6-digit code here. After that, this device stays signed in for 30 days.`),
     form,
     h('div', { class: 'row' },
       h('button', { class: 'btn link', type: 'button', onclick: () => showSignIn(email) }, 'Use a different email'),
@@ -218,7 +223,7 @@ async function showHome() {
     newFolderCard((f) => { location.hash = `#/folder/${f.id}`; }));
 
   render(
-    h('h1', null, 'Your archive'),
+    h('h1', null, 'Your collection'),
     h('a', { class: 'add-hero', href: '#/add' },
       h('span', { class: 'add-plus', 'aria-hidden': 'true' }, '+'),
       h('b', null, 'Add photos'),
@@ -230,7 +235,7 @@ async function showHome() {
     events.length ? [h('h2', null, 'Events'),
       h('ul', { class: 'chips' }, events.map((e) => h('li', null, h('a', { class: 'chip', href: `#/event/${e.id}` }, e.name, ' ', h('small', null, e.count)))))] : null,
     h('h2', null, 'Recently added'),
-    grid(recent.drawings, 'No drawings yet. Add your first one to start the archive.'));
+    grid(recent.drawings, 'No drawings yet. Add your first one to start your collection.'));
 }
 
 // ---------- folder and event pages ----------
@@ -239,7 +244,7 @@ async function showFolder(id) {
   const unsortedView = id === 'unsorted';
   const [{ folders }, { drawings }] = await Promise.all([api('/api/folders'), api(`/api/drawings?folder=${id}`)]);
   const folder = unsortedView ? { id: 'unsorted', name: 'Unsorted', colour: 'unsorted' } : folders.find((f) => f.id === id);
-  if (!folder) { render(h('p', { class: 'empty' }, 'This folder no longer exists. ', h('a', { href: '#/' }, 'Back to your archive'))); return; }
+  if (!folder) { render(h('p', { class: 'empty' }, 'This folder no longer exists. ', h('a', { href: '#/' }, 'Back to your collection'))); return; }
 
   // Filter by event, within this folder.
   const eventNames = new Map();
@@ -263,7 +268,7 @@ async function showFolder(id) {
   const title = h('h1', null, folder.name);
   const tools = unsortedView ? null : folderTools(folder, title);
   render(
-    h('p', null, h('a', { href: '#/' }, '← Your archive')),
+    h('p', null, h('a', { href: '#/' }, '← Your collection')),
     h('div', { class: 'row spread' }, title,
       h('a', { class: 'btn small', href: `#/add?folder=${folder.id}` }, 'Add to this folder')),
     h('p', { class: 'muted' }, plural(drawings.length, 'drawing', 'drawings')),
@@ -301,11 +306,11 @@ function folderTools(folder, title) {
 async function showEvent(id) {
   const [{ events }, { drawings }] = await Promise.all([api('/api/events'), api(`/api/drawings?event=${id}&sort=drawn`)]);
   const ev = events.find((e) => e.id === id);
-  if (!ev) { render(h('p', { class: 'empty' }, 'This event no longer exists. ', h('a', { href: '#/' }, 'Back to your archive'))); return; }
+  if (!ev) { render(h('p', { class: 'empty' }, 'This event no longer exists. ', h('a', { href: '#/' }, 'Back to your collection'))); return; }
   const title = h('h1', null, ev.name);
   const name = h('input', { value: ev.name, maxlength: 60, 'aria-label': 'Event name' });
   render(
-    h('p', null, h('a', { href: '#/' }, '← Your archive')),
+    h('p', null, h('a', { href: '#/' }, '← Your collection')),
     title,
     h('p', { class: 'muted' }, `${plural(drawings.length, 'drawing', 'drawings')}, from every folder`),
     grid(drawings, 'No drawings with this event.'),
@@ -382,7 +387,7 @@ function eventInput(events, value = '') {
 async function showDrawing(id) {
   let d;
   try { d = await api(`/api/drawings/${id}`); }
-  catch (x) { if (x.status === 404) { render(h('p', { class: 'empty' }, 'This drawing no longer exists. ', h('a', { href: '#/' }, 'Back to your archive'))); return; } throw x; }
+  catch (x) { if (x.status === 404) { render(h('p', { class: 'empty' }, 'This drawing no longer exists. ', h('a', { href: '#/' }, 'Back to your collection'))); return; } throw x; }
   const { folders, events } = await folderData();
 
   const name = h('input', { name: 'name', value: d.name, maxlength: 80, required: true });
@@ -477,8 +482,8 @@ async function showAdd(params) {
   if (room === 0) {
     render(h('h1', null, 'Add photos'), meter(),
       h('div', { class: 'card', style: 'margin-top:16px' },
-        h('p', null, `Your free archive holds ${me.limit} drawings, and it's full.`),
-        h('p', { class: 'muted' }, 'You can export your archive and delete some drawings to make room. Paid plans with unlimited drawings are coming soon.'),
+        h('p', null, `Your free collection holds ${me.limit} drawings, and it's full.`),
+        h('p', { class: 'muted' }, 'You can download your collection and delete some drawings to make room. Paid plans with unlimited drawings are coming soon.'),
         h('a', { class: 'btn ghost', href: '#/settings' }, 'Go to export')));
     return;
   }
@@ -570,7 +575,7 @@ async function showAdd(params) {
   });
 
   render(
-    h('p', null, h('a', { href: '#/' }, '← Your archive')),
+    h('p', null, h('a', { href: '#/' }, '← Your collection')),
     h('h1', null, 'Add photos'),
     meter(),
     h('label', { class: 'drop big', style: 'margin-top:16px;position:relative' },
@@ -839,7 +844,7 @@ async function showSettings() {
     h('section', { class: 'block card' },
       h('h2', { style: 'margin-top:0' }, 'Export everything'),
       h('p', null, 'Download a ZIP file with every original drawing, filed by folder, and a list of names, events and dates (CSV and JSON).'),
-      h('a', { class: 'btn ghost small', href: '/api/export', download: '' }, 'Download my archive')),
+      h('a', { class: 'btn ghost small', href: '/api/export', download: '' }, 'Download my collection')),
     h('section', { class: 'block card' },
       h('h2', { style: 'margin-top:0' }, 'Delete account'),
       h('p', null, 'This deletes your account, every drawing and every folder straight away. It cannot be undone, so export first if you want to keep anything.'),
@@ -873,11 +878,28 @@ async function route() {
     else if (parts[0] === 'settings') await showSettings();
     else location.hash = '#/';
   } catch (x) {
-    if (x.status !== 401) render(h('p', { class: 'empty' }, x.message, ' ', h('a', { href: '#/' }, 'Back to your archive')));
+    if (x.status !== 401) render(h('p', { class: 'empty' }, x.message, ' ', h('a', { href: '#/' }, 'Back to your collection')));
   }
 }
 
+// One-tap sign-in link from the email: /app/#/link/<token>
+async function signInWithLink(token) {
+  render(h('p', { class: 'muted' }, 'Signing you in…'));
+  try {
+    await api('/api/auth/link', { method: 'POST', body: { token } });
+    history.replaceState(null, '', '/app/#/');
+  } catch (x) {
+    history.replaceState(null, '', '/app/');
+    showSignIn();
+    toast(x.message);
+    return false;
+  }
+  return true;
+}
+
 async function start() {
+  const link = /^#\/link\/([0-9a-f]{64})$/.exec(location.hash);
+  if (link && !(await signInWithLink(link[1]))) return;
   try { await refreshMe(); } catch (x) { if (x.status !== 401) showLoadError(x); return; }
   route();
 }

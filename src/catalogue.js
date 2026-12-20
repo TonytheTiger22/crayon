@@ -226,7 +226,7 @@ export async function uploadDrawing(request, env, ctx) {
 
   const hash = await sha256(orig.bytes);
   const dupe = await env.DB.prepare('SELECT id FROM drawings WHERE account_id = ?1 AND sha256 = ?2').bind(ctx.account.id, hash).first();
-  if (dupe) return error(409, 'This drawing is already in your archive.', { code: 'duplicate', id: dupe.id });
+  if (dupe) return error(409, 'This drawing is already in your collection.', { code: 'duplicate', id: dupe.id });
 
   const eventId = await eventIdFor(env, ctx.account.id, form.get('event'));
   const id = newId();

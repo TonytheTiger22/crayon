@@ -182,6 +182,16 @@ async function showOverview() {
       stat(fmtBytes(s.storage_bytes), 'storage used'),
       stat(s.at_free_limit, 'free accounts at the 20-drawing limit')),
 
+    h('h2', null, 'Latest sign-ups'),
+    (s.signups || []).length
+      ? h('table', { class: 'visits' },
+          h('thead', null, h('tr', null, h('th', null, 'Email'), h('th', null, 'Signed up'))),
+          h('tbody', null, s.signups.map((a) => h('tr', null,
+            h('td', null, a.email),
+            h('td', null, new Date(a.created_at).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }))))))
+      : h('p', { class: 'muted' }, 'No sign-ups yet.'),
+    h('p', { class: 'muted small-text' }, h('a', { href: '#/accounts' }, 'All accounts →')),
+
     h('h2', null, 'Daily visitors'),
     visits.length
       ? h('table', { class: 'visits' },
@@ -299,7 +309,7 @@ async function showCoupons() {
 
   render(
     h('h1', null, 'Coupons'),
-    h('p', { class: 'muted' }, 'A coupon gives an account a plan for free. Parents enter the code in the archive under Settings.'),
+    h('p', { class: 'muted' }, 'A coupon gives an account a plan for free. Parents enter the code in their collection under Settings.'),
     h('section', { class: 'block card' },
       h('h2', { style: 'margin-top:0' }, 'New coupon'),
       h('form', {
@@ -371,13 +381,13 @@ async function showSettings() {
         h('div', { class: 'row' }, to, btn), out);
     })(),
     h('section', { class: 'block card' },
-      h('h2', { style: 'margin-top:0' }, 'Test the archive yourself'),
-      h('p', null, 'Open the archive signed in as your own account, without an emailed code. This only works for the address in the ADMIN_EMAIL secret, never for anyone else.'),
+      h('h2', { style: 'margin-top:0' }, 'Test the collection yourself'),
+      h('p', null, 'Open the collection signed in as your own account, without an emailed code. This only works for the address in the ADMIN_EMAIL secret, never for anyone else.'),
       settings.own_email_set
         ? h('button', {
           type: 'button', class: 'btn small',
           onclick: async () => { try { await api('/api/admin/open-archive', { method: 'POST' }); location.href = '/app/'; } catch (x) { toast(x.message); } },
-        }, 'Open my archive')
+        }, 'Open my collection')
         : h('p', { class: 'muted' }, 'Set the ADMIN_EMAIL secret on the Worker to your own email address to use this.')),
     h('section', { class: 'block' },
       h('h2', null, 'Admin activity'),
