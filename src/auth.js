@@ -18,12 +18,21 @@ export const CODE_MINUTES = 10;
 const MAX_ATTEMPTS = 5;
 const MAX_CODES_PER_15_MIN = 3;
 
-const secret = (env) => {
-  if (!env.AUTH_SECRET || env.AUTH_SECRET.length < 32) throw new Error('AUTH_SECRET is not set');
-  return env.AUTH_SECRET;
-};
-const emailHash = (env, email) => hmac(secret(env), `email:${email}`);
-const codeHash = (env, id, code) => hmac(secret(env), `code:${id}:${code}`);
+// Key for hashing emails and codes. Uses the AUTH_SECRET secret when it is 32+ characters;
+// otherwise a random key is made once and kept in the database, so sign-in works with no setup.
+let cachedKey = null;
+async function secret(env) {
+  if (env.AUTH_SECRET && env.AUTH_SECRET.length >= 32) return env.AUTH_SECRET;
+  if (cachedKey) return cachedKey;
+  const fresh = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  await env.DB.prepare(`INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES ('auth_key', ?1, ?2)`)
+    .bind(fresh, now()).run();
+  const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = 'auth_key'`).first();
+  cachedKey = row.value;
+  return cachedKey;
+}
+const emailHash = async (env, email) => hmac(await secret(env), `email:${email}`);
+const codeHash = async (env, id, code) => hmac(await secret(env), `code:${id}:${code}`);
 
 const sixDigits = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0');
 
