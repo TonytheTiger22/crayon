@@ -41,7 +41,7 @@ async function api(path, { method = 'GET', body } = {}) {
   if (body !== undefined) { opts.body = JSON.stringify(body); opts.headers['content-type'] = 'application/json'; }
   const res = await fetch(path, opts);
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401 && path !== '/api/admin/login') { signedIn = false; showLogin(); throw new Error('Please sign in.'); }
+  if (res.status === 401 && !['/api/admin/login', '/api/admin/code/verify'].includes(path)) { signedIn = false; showLogin(); throw new Error('Please sign in.'); }
   if (!res.ok) { const e = new Error(data.error || 'Something went wrong.'); e.status = res.status; throw e; }
   return data;
 }
@@ -73,8 +73,50 @@ function confirmButton(label, confirmLabel, action, cls = 'btn danger small') {
 
 // ---------- sign in ----------
 
-function showLogin(message) {
+let methods = null;
+
+async function showLogin(message) {
   topnav.hidden = true;
+  if (!methods) {
+    try { methods = await api('/api/admin/methods'); }
+    catch (x) { render(h('div', { class: 'narrow card' }, h('h1', null, 'Admin'), h('p', { class: 'err' }, x.message))); return; }
+  }
+  if (methods.code) showCodeLogin(message); else showPasswordLogin(message);
+}
+
+// Sign in with a one-time code emailed to the owner's address (ADMIN_EMAIL).
+function showCodeLogin(message) {
+  const err = h('p', { class: 'err', role: 'alert' }, message || '');
+  const send = h('button', { class: 'btn', type: 'button' }, 'Email me a code');
+  const codeBox = h('div');
+  send.addEventListener('click', async () => {
+    err.textContent = ''; send.disabled = true;
+    try {
+      await api('/api/admin/code', { method: 'POST' });
+      const code = h('input', { class: 'code', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, required: true, 'aria-label': '6-digit code' });
+      const go = h('button', { class: 'btn', type: 'submit' }, 'Sign in');
+      codeBox.replaceChildren(h('form', {
+        onsubmit: async (e) => {
+          e.preventDefault(); err.textContent = ''; go.disabled = true;
+          try { await api('/api/admin/code/verify', { method: 'POST', body: { code: code.value } }); signedIn = true; route(); }
+          catch (x) { err.textContent = x.message; go.disabled = false; code.select(); }
+        },
+      }, h('p', null, 'We emailed a 6-digit code to your admin address. It works for 10 minutes, in this browser.'), code, go));
+      send.textContent = 'Send a new code';
+      setTimeout(() => { send.disabled = false; }, 30000);
+      code.focus();
+    } catch (x) { err.textContent = x.message; send.disabled = false; }
+  });
+  render(h('div', { class: 'narrow card' },
+    h('h1', null, 'Admin'),
+    h('p', { class: 'muted' }, 'Sign in with a one-time code sent to your admin email address.'),
+    h('div', { style: 'display:grid;gap:12px' }, send, codeBox, err),
+    methods.password ? h('p', { style: 'margin-top:16px' },
+      h('button', { class: 'btn link', type: 'button', onclick: () => showPasswordLogin() }, 'Use the password instead')) : null));
+  send.focus();
+}
+
+function showPasswordLogin(message) {
   const err = h('p', { class: 'err', role: 'alert' }, message || '');
   const pw = h('input', { type: 'password', autocomplete: 'current-password', required: true, 'aria-label': 'Admin password' });
   const btn = h('button', { class: 'btn', type: 'submit' }, 'Sign in');
@@ -86,7 +128,9 @@ function showLogin(message) {
         try { await api('/api/admin/login', { method: 'POST', body: { password: pw.value } }); signedIn = true; route(); }
         catch (x) { err.textContent = x.message; btn.disabled = false; pw.select(); }
       },
-    }, h('label', null, 'Password', pw), err, btn)));
+    }, h('label', null, 'Password', pw), err, btn),
+    methods && methods.code ? h('p', { style: 'margin-top:16px' },
+      h('button', { class: 'btn link', type: 'button', onclick: () => showCodeLogin() }, 'Email me a code instead')) : null));
   pw.focus();
 }
 

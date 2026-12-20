@@ -13,9 +13,9 @@ import { sendEmail } from './email.js';
 import { getSetting } from './db.js';
 
 export const SESSION_COOKIE = '__Host-cotw_s';
-const LOGIN_COOKIE = '__Host-cotw_l';
+export const LOGIN_COOKIE = '__Host-cotw_l';
 const SESSION_DAYS = 30;
-const CODE_MINUTES = 10;
+export const CODE_MINUTES = 10;
 const MAX_ATTEMPTS = 5;
 const MAX_CODES_PER_15_MIN = 3;
 
@@ -39,6 +39,8 @@ async function ipAllowed(request, env) {
 // Who may create a new account. "waitlist" (the default) lets in only emails that are
 // on the waitlist; "open" lets anyone in. Existing accounts can always sign in.
 async function mayCreateAccount(env, email) {
+  // The owner's own address (the ADMIN_EMAIL secret) never needs to be on the waitlist.
+  if (env.ADMIN_EMAIL && normEmail(env.ADMIN_EMAIL) === email) return true;
   if ((await getSetting(env, 'signup_mode', env.SIGNUP_MODE || 'waitlist')) === 'open') return true;
   if (!env.WAITLIST) return false;
   try {
@@ -49,7 +51,7 @@ async function mayCreateAccount(env, email) {
   }
 }
 
-async function issueCode(env, { email, purpose, accountId = null, newEmail = null }) {
+export async function issueCode(env, { email, purpose, accountId = null, newEmail = null }) {
   const eh = await emailHash(env, email);
   const since = new Date(Date.now() - 15 * 6e4).toISOString();
   const recent = await env.DB.prepare(
@@ -69,7 +71,7 @@ async function issueCode(env, { email, purpose, accountId = null, newEmail = nul
 }
 
 // Finds the newest live code for this email and browser, and checks the typed code.
-async function checkCode(env, request, email, purpose, typed) {
+export async function checkCode(env, request, email, purpose, typed) {
   const binding = getCookie(request, LOGIN_COOKIE);
   if (!binding) return { error: 'This code was requested in another browser. Ask for a new code here.' };
   const eh = await emailHash(env, email);
@@ -90,7 +92,7 @@ async function checkCode(env, request, email, purpose, typed) {
   return { row };
 }
 
-const codeEmail = (code, intro) => `${intro}
+export const codeEmail = (code, intro) => `${intro}
 
 Your code is: ${code}
 

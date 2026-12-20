@@ -18,10 +18,10 @@ Landing page and waitlist for Crayons on the Wall, deployed as a Cloudflare Work
 
 ## Admin
 
-The admin page is at /admin/. It is off until these secrets are set (Worker → Settings → Variables and Secrets → Add → Secret):
+The admin page is at /admin/. It is off until at least one of these secrets is set (Worker → Settings → Variables and Secrets → Add → Secret):
 
-- `ADMIN_PASSWORD` – the admin password, 12+ characters.
-- `ADMIN_EMAIL` – your own email address. Admin → Settings → "Open my archive" signs you in to the archive as that account without an emailed code. It works for that one address only.
+- `ADMIN_EMAIL` – your own email address. Admin sign-in emails a one-time code to it. This address can also always sign in to the archive (it skips the waitlist), and Admin → Settings → "Open my archive" opens that account without an emailed code.
+- `ADMIN_PASSWORD` – optional backup: an admin password.
 
 Admin shows accounts, counts, the waitlist and coupons. It never shows families' drawings, drawing names, folders or events. Every admin change is logged under Settings → Admin activity.
 

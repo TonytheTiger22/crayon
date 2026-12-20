@@ -1,8 +1,8 @@
 // Admin API for the owner, at /api/admin/*, used by the page at /admin/.
 //
-// Sign-in is one password, the ADMIN_PASSWORD secret (at least 12 characters; with no
-// secret set, admin is switched off). Wrong passwords are limited to 5 per IP per 15
-// minutes. An admin session lasts 12 hours.
+// Two ways to sign in: a one-time code emailed to the owner's address (the ADMIN_EMAIL
+// secret), or the ADMIN_PASSWORD secret. With neither set, admin is off.
+// Wrong passwords are limited to 5 per IP per 15 minutes. An admin session lasts 12 hours.
 //
 // Privacy: admin sees accounts, counts and storage, never the drawings or their names,
 // folders or events. Every change made here is written to the admin_audit table.
@@ -11,7 +11,7 @@ import {
   json, error, now, newId, newToken, sha256, hmac, safeEqual, getCookie, readJson, EMAIL_RE, normEmail,
   cookie, addDays, deviceLabel,
 } from './util.js';
-import { SESSION_COOKIE } from './auth.js';
+import { SESSION_COOKIE, LOGIN_COOKIE, CODE_MINUTES, issueCode, checkCode, codeEmail } from './auth.js';
 import { getSetting } from './db.js';
 import { PLAN_LIMITS, deleteAccountData } from './catalogue.js';
 import { sendEmail } from './email.js';
@@ -24,7 +24,11 @@ const MAX_FAILS = 5;
 const adminCookie = (value, maxAge) =>
   `${ADMIN_COOKIE}=${value}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${maxAge}`;
 
-const enabled = (env) => typeof env.ADMIN_PASSWORD === 'string' && env.ADMIN_PASSWORD.length >= 12;
+const passwordOn = (env) => typeof env.ADMIN_PASSWORD === 'string' && env.ADMIN_PASSWORD.length > 0;
+const adminEmail = (env) => (EMAIL_RE.test(normEmail(env.ADMIN_EMAIL)) ? normEmail(env.ADMIN_EMAIL) : null);
+const enabled = (env) => passwordOn(env) || !!adminEmail(env);
+// Key for hashing IPs of failed logins; AUTH_SECRET is always set where sign-in works.
+const ipKey = (env) => env.ADMIN_PASSWORD || env.AUTH_SECRET || 'admin';
 
 async function audit(env, action, target = null, detail = null) {
   await env.DB.prepare('INSERT INTO admin_audit (id, action, target, detail, created_at) VALUES (?1, ?2, ?3, ?4, ?5)')
@@ -32,10 +36,49 @@ async function audit(env, action, target = null, detail = null) {
 }
 
 async function ipHash(request, env) {
-  return hmac(env.ADMIN_PASSWORD, `ip:${request.headers.get('cf-connecting-ip') || 'local'}`);
+  return hmac(ipKey(env), `ip:${request.headers.get('cf-connecting-ip') || 'local'}`);
+}
+
+async function startAdminSession(env, how) {
+  const token = newToken();
+  await env.DB.prepare('INSERT INTO admin_sessions (id, token_hash, created_at, expires_at) VALUES (?1, ?2, ?3, ?4)')
+    .bind(newId(), await sha256(token), now(), new Date(Date.now() + ADMIN_HOURS * 36e5).toISOString()).run();
+  await audit(env, 'admin.login', null, how);
+  const headers = new Headers({ 'content-type': 'application/json', 'cache-control': 'no-store' });
+  headers.append('set-cookie', adminCookie(token, ADMIN_HOURS * 3600));
+  headers.append('set-cookie', cookie(LOGIN_COOKIE, '', 0));
+  return new Response(JSON.stringify({ ok: true }), { headers });
+}
+
+// Emails a one-time code to the owner's address. The answer never shows the address.
+async function requestAdminCode(request, env) {
+  const email = adminEmail(env);
+  if (!email) return error(400, 'Code sign-in needs the ADMIN_EMAIL secret.');
+  if (env.LOGIN_LIMITER) {
+    const { success } = await env.LOGIN_LIMITER.limit({ key: `admin:${request.headers.get('cf-connecting-ip') || 'local'}` });
+    if (!success) return error(429, 'Too many tries. Please wait a minute.');
+  }
+  const issued = await issueCode(env, { email, purpose: 'admin' });
+  if (issued.limited) return error(429, 'We sent a few codes already. Please wait 15 minutes, or use the newest code.');
+  await sendEmail(env, {
+    to: email,
+    subject: `${issued.code} is your Crayons on the Wall admin code`,
+    text: codeEmail(issued.code, 'Here is your code to sign in to the Crayons on the Wall admin page.'),
+  });
+  return json({ ok: true }, 200, { 'set-cookie': cookie(LOGIN_COOKIE, issued.binding, CODE_MINUTES * 60) });
+}
+
+async function verifyAdminCode(request, env) {
+  const email = adminEmail(env);
+  if (!email) return error(400, 'Code sign-in needs the ADMIN_EMAIL secret.');
+  const d = await readJson(request);
+  const result = await checkCode(env, request, email, 'admin', d && d.code);
+  if (result.error) return error(400, result.error);
+  return startAdminSession(env, 'email code');
 }
 
 async function login(request, env) {
+  if (!passwordOn(env)) return error(400, 'Password sign-in is off. Use an emailed code.');
   const d = await readJson(request);
   const ih = await ipHash(request, env);
   const since = new Date(Date.now() - 15 * 6e4).toISOString();
@@ -51,11 +94,7 @@ async function login(request, env) {
     return error(401, 'That password is not right.');
   }
 
-  const token = newToken();
-  await env.DB.prepare('INSERT INTO admin_sessions (id, token_hash, created_at, expires_at) VALUES (?1, ?2, ?3, ?4)')
-    .bind(newId(), await sha256(token), now(), new Date(Date.now() + ADMIN_HOURS * 36e5).toISOString()).run();
-  await audit(env, 'admin.login');
-  return json({ ok: true }, 200, { 'set-cookie': adminCookie(token, ADMIN_HOURS * 3600) });
+  return startAdminSession(env, 'password');
 }
 
 async function adminSession(request, env) {
@@ -270,8 +309,13 @@ async function openOwnArchive(request, env) {
 
 export async function adminApi(request, env, url, path) {
   const method = request.method;
-  if (!enabled(env)) return error(503, 'Admin is switched off. Set the ADMIN_PASSWORD secret (12+ characters) to turn it on.');
+  if (!enabled(env)) {
+    return error(503, "The Worker can't see an ADMIN_PASSWORD or ADMIN_EMAIL secret. Add one under the Worker's Settings, Variables and Secrets, with the type Secret (a plain variable is removed by the next deploy).");
+  }
 
+  if (path === '/api/admin/methods' && method === 'GET') return json({ code: !!adminEmail(env), password: passwordOn(env) });
+  if (path === '/api/admin/code' && method === 'POST') return requestAdminCode(request, env);
+  if (path === '/api/admin/code/verify' && method === 'POST') return verifyAdminCode(request, env);
   if (path === '/api/admin/login' && method === 'POST') return login(request, env);
 
   const session = await adminSession(request, env);
