@@ -15,6 +15,7 @@ import { SESSION_COOKIE, LOGIN_COOKIE, CODE_MINUTES, issueCode, checkCode, codeE
 import { getSetting } from './db.js';
 import { PLAN_LIMITS, deleteAccountData } from './catalogue.js';
 import { sendEmail } from './email.js';
+import { visitStats } from './visits.js';
 import { listCoupons, createCoupon, setCouponDisabled, normCode } from './coupons.js';
 
 const ADMIN_COOKIE = '__Host-cotw_admin';
@@ -126,7 +127,10 @@ async function stats(env) {
       waitlistWeek = (await env.WAITLIST.prepare('SELECT COUNT(*) AS n FROM signups WHERE created_at > ?1').bind(weekAgo).first()).n;
     } catch { /* table not created yet */ }
   }
+  let visits = [];
+  try { visits = await visitStats(env); } catch { /* no visits yet */ }
   return json({
+    visits,
     accounts: accounts.n, new_7d: newWeek.n, new_30d: newMonth.n, active_7d: active.n,
     drawings: drawings.n, storage_bytes: drawings.bytes, at_free_limit: atCap.n,
     plans: plans.results, waitlist, waitlist_7d: waitlistWeek,

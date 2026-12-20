@@ -139,9 +139,17 @@ function showPasswordLogin(message) {
 async function showOverview() {
   const s = await api('/api/admin/stats');
   const stat = (n, label) => h('div', { class: 'stat' }, h('b', null, n ?? '–'), h('span', null, label));
+  const visits = s.visits || [];
+  const today = new Date().toISOString().slice(0, 10);
+  const todayRow = visits.find((v) => v.day === today);
+  const sum = (n) => visits.slice(0, n).reduce((t, v) => t + v.visitors, 0);
+  const max = Math.max(1, ...visits.map((v) => v.visitors));
   render(
     h('h1', null, 'Overview'),
     h('div', { class: 'stats' },
+      stat(todayRow ? todayRow.visitors : 0, 'visitors today'),
+      stat(sum(7), 'visitors, last 7 days'),
+      stat(sum(30), 'visitors, last 30 days'),
       stat(s.accounts, 'accounts'),
       stat(s.new_7d, 'new accounts, last 7 days'),
       stat(s.new_30d, 'new accounts, last 30 days'),
@@ -151,6 +159,17 @@ async function showOverview() {
       stat(s.at_free_limit, 'free accounts at the 20-drawing limit'),
       stat(s.waitlist, 'on the waitlist'),
       stat(s.waitlist_7d, 'joined the waitlist, last 7 days')),
+    h('h2', null, 'Daily visitors'),
+    visits.length
+      ? h('table', { class: 'visits' },
+          h('thead', null, h('tr', null, h('th', null, 'Day'), h('th', null, 'Visitors'), h('th', null, 'Page views'), h('th'))),
+          h('tbody', null, visits.map((v) => h('tr', null,
+            h('td', null, new Date(v.day + 'T12:00:00Z').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })),
+            h('td', null, v.visitors),
+            h('td', null, v.views),
+            h('td', { class: 'bar-cell' }, h('span', { class: 'bar', style: `width:${Math.round((v.visitors / max) * 100)}%` }))))))
+      : h('p', { class: 'muted' }, 'No visitors counted yet. Counting starts once this update is live.'),
+    h('p', { class: 'muted small-text' }, 'Days run midnight to midnight UTC. Visitors are counted without cookies; bots are left out.'),
     h('h2', null, 'Plans'),
     s.plans.length
       ? h('ul', { class: 'chips' }, s.plans.map((p) => h('li', null, h('span', { class: 'chip' }, p.plan, ' ', h('small', null, p.n)))))

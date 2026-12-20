@@ -6,7 +6,8 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+    // The Worker sees every request so it can count daily visitors (src/visits.js).
+    "run_worker_first": true
   },
   "d1_databases": [
     // No database_id: wrangler creates each database on the first deploy.

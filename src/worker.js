@@ -5,6 +5,7 @@
 import { api } from './api.js';
 import { ensureSchema } from './db.js';
 import { cleanup } from './auth.js';
+import { countVisit, cleanupVisits } from './visits.js';
 
 const ROLES = ['Parent', 'Grandparent', 'Other relative or friend', 'Teacher or carer'];
 const INTERESTS = ['whatsapp', 'books', 'gifts'];
@@ -50,8 +51,9 @@ async function join(request, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    countVisit(request, env, ctx, url);
     if (url.pathname === '/api/join') {
       if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
       if (!env.WAITLIST) return json({ error: 'not available in this preview' }, 503);
@@ -66,5 +68,6 @@ export default {
     if (!env.DB) return;
     await ensureSchema(env.DB);
     await cleanup(env);
+    await cleanupVisits(env);
   },
 };
