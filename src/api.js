@@ -75,7 +75,9 @@ export async function api(request, env, url) {
       return error(503, "We can't send emails yet, so sign-in codes can't be sent. Please try again later.");
     }
     // Log the error type only: never names, emails or other things the parent typed.
-    console.error('api error', e && e.name, e && e.code);
-    return error(500, 'Something went wrong. Please try again.');
+    console.error('api error', e && e.name, e && e.code, e && String(e.message).slice(0, 200));
+    // Say what failed (the error's own text, not anything the parent typed) so a stuck page can show why.
+    const why = e && e.message ? String(e.message).replace(/\s+/g, ' ').slice(0, 160) : 'unknown error';
+    return error(500, `Something went wrong on our side (${why}). Please try again.`);
   }
 }

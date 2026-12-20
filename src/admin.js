@@ -12,9 +12,9 @@ import {
   cookie, addDays, deviceLabel,
 } from './util.js';
 import { SESSION_COOKIE, LOGIN_COOKIE, CODE_MINUTES, issueCode, checkCode, codeEmail } from './auth.js';
-import { getSetting } from './db.js';
 import { PLAN_LIMITS, deleteAccountData } from './catalogue.js';
 import { sendEmail } from './email.js';
+import { visitStats, countryStats } from './visits.js';
 import { listCoupons, createCoupon, setCouponDisabled, normCode } from './coupons.js';
 
 const ADMIN_COOKIE = '__Host-cotw_admin';
@@ -119,99 +119,14 @@ async function stats(env) {
     env.DB.prepare(`SELECT CASE WHEN plan_until <= ?1 THEN 'free' ELSE plan END AS plan, COUNT(*) AS n
       FROM accounts GROUP BY 1 ORDER BY 1`).bind(now()).all(),
   ]);
-  let waitlist = null, waitlistWeek = null;
-  if (env.WAITLIST) {
-    try {
-      waitlist = (await env.WAITLIST.prepare('SELECT COUNT(*) AS n FROM signups').first()).n;
-      waitlistWeek = (await env.WAITLIST.prepare('SELECT COUNT(*) AS n FROM signups WHERE created_at > ?1').bind(weekAgo).first()).n;
-    } catch { /* table not created yet */ }
-  }
+  let visits = [], countries = [];
+  try { [visits, countries] = await Promise.all([visitStats(env), countryStats(env)]); } catch { /* no visits yet */ }
   return json({
+    visits, countries,
     accounts: accounts.n, new_7d: newWeek.n, new_30d: newMonth.n, active_7d: active.n,
     drawings: drawings.n, storage_bytes: drawings.bytes, at_free_limit: atCap.n,
-    plans: plans.results, waitlist, waitlist_7d: waitlistWeek,
+    plans: plans.results,
   });
-}
-
-async function listWaitlist(url, env) {
-  if (!env.WAITLIST) return json({ signups: [] });
-  const q = String(url.searchParams.get('q') || '').trim().toLowerCase();
-  try {
-    const { results } = await env.WAITLIST.prepare(
-      `SELECT s.email, s.name, s.role, s.country, s.interests, s.source, s.created_at FROM signups s
-       WHERE ?1 = '' OR s.email LIKE ?2 OR LOWER(COALESCE(s.name, '')) LIKE ?2 OR LOWER(COALESCE(s.country, '')) LIKE ?2
-       ORDER BY s.created_at DESC LIMIT 1000`
-    ).bind(q, `%${q}%`).all();
-    // Mark who already has an account.
-    const emails = results.map((r) => r.email);
-    const have = new Set();
-    for (let i = 0; i < emails.length; i += 90) {
-      const chunk = emails.slice(i, i + 90);
-      const { results: rows } = await env.DB.prepare(
-        `SELECT email FROM accounts WHERE email IN (${chunk.map((_, j) => `?${j + 1}`).join(',')})`
-      ).bind(...chunk).all();
-      rows.forEach((r) => have.add(r.email));
-    }
-    return json({ signups: results.map((r) => ({ ...r, has_account: have.has(r.email) })) });
-  } catch {
-    return json({ signups: [] });
-  }
-}
-
-const csvCell = (v) => {
-  let s = v == null ? '' : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
-
-async function waitlistCsv(env) {
-  const header = ['email', 'name', 'role', 'country', 'interests', 'source', 'created_at'];
-  let rows = [];
-  if (env.WAITLIST) {
-    try { rows = (await env.WAITLIST.prepare('SELECT * FROM signups ORDER BY created_at').all()).results; } catch { /* none */ }
-  }
-  await audit(env, 'waitlist.export', null, `${rows.length} rows`);
-  const csv = [header.join(','), ...rows.map((r) => header.map((h) => csvCell(r[h])).join(','))].join('\r\n');
-  return new Response('\ufeff' + csv, {
-    headers: {
-      'content-type': 'text/csv; charset=utf-8',
-      'content-disposition': `attachment; filename="waitlist-${now().slice(0, 10)}.csv"`,
-      'cache-control': 'no-store',
-    },
-  });
-}
-
-async function deleteSignup(request, env) {
-  const d = await readJson(request);
-  const email = normEmail(d && d.email);
-  if (!env.WAITLIST || !email) return error(400, 'bad request');
-  await env.WAITLIST.prepare('DELETE FROM signups WHERE email = ?1').bind(email).run();
-  await audit(env, 'waitlist.delete', email);
-  return json({ ok: true });
-}
-
-async function invite(request, env, url) {
-  const d = await readJson(request);
-  const email = normEmail(d && d.email);
-  if (!EMAIL_RE.test(email)) return error(400, 'Not a valid email address.');
-  const onList = env.WAITLIST && await env.WAITLIST.prepare('SELECT 1 FROM signups WHERE email = ?1').bind(email).first().catch(() => null);
-  const mode = await getSetting(env, 'signup_mode', env.SIGNUP_MODE || 'waitlist');
-  if (!onList && mode !== 'open') return error(400, 'Only people on the waitlist can sign up while sign-up is waitlist-only.');
-  await sendEmail(env, {
-    to: email,
-    subject: 'Your Crayons on the Wall archive is ready',
-    text: `Hello,
-
-Thank you for joining the Crayons on the Wall waitlist. Your private drawing archive is ready to try.
-
-Sign in with this email address at ${url.origin}/app/ and we'll send you a one-time code. There's no password to remember.
-
-Your archive keeps up to ${PLAN_LIMITS.free} drawings for free. You name your folders however you like, and we never ask for details about your children.
-
-Crayons on the Wall`,
-  });
-  await audit(env, 'waitlist.invite', email);
-  return json({ ok: true });
 }
 
 async function listAccounts(url, env) {
@@ -264,21 +179,7 @@ async function deleteAccountAdmin(request, env, id) {
 }
 
 async function getSettings(env) {
-  return json({
-    signup_mode: await getSetting(env, 'signup_mode', env.SIGNUP_MODE || 'waitlist'),
-    own_email_set: EMAIL_RE.test(normEmail(env.ADMIN_EMAIL)),
-  });
-}
-
-async function saveSettings(request, env) {
-  const d = await readJson(request);
-  if (!d || !['open', 'waitlist'].includes(d.signup_mode)) return error(400, 'Unknown sign-up mode.');
-  await env.DB.prepare(
-    `INSERT INTO settings (key, value, updated_at) VALUES ('signup_mode', ?1, ?2)
-     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
-  ).bind(d.signup_mode, now()).run();
-  await audit(env, 'settings.signup_mode', null, d.signup_mode);
-  return json({ ok: true });
+  return json({ own_email_set: EMAIL_RE.test(normEmail(env.ADMIN_EMAIL)) });
 }
 
 async function listAudit(env) {
@@ -326,10 +227,6 @@ export async function adminApi(request, env, url, path) {
     return json({ ok: true }, 200, { 'set-cookie': adminCookie('', 0) });
   }
   if (path === '/api/admin/stats' && method === 'GET') return stats(env);
-  if (path === '/api/admin/waitlist' && method === 'GET') return listWaitlist(url, env);
-  if (path === '/api/admin/waitlist.csv' && method === 'GET') return waitlistCsv(env);
-  if (path === '/api/admin/waitlist' && method === 'DELETE') return deleteSignup(request, env);
-  if (path === '/api/admin/invite' && method === 'POST') return invite(request, env, url);
   if (path === '/api/admin/accounts' && method === 'GET') return listAccounts(url, env);
   let m;
   if ((m = path.match(/^\/api\/admin\/accounts\/([0-9a-f]{32})(\/plan|\/sessions)?$/))) {
@@ -344,7 +241,6 @@ export async function adminApi(request, env, url, path) {
     return setCouponDisabled(request, env, normCode(m[1]), audit);
   }
   if (path === '/api/admin/settings' && method === 'GET') return getSettings(env);
-  if (path === '/api/admin/settings' && method === 'POST') return saveSettings(request, env);
   if (path === '/api/admin/audit' && method === 'GET') return listAudit(env);
   return error(404, 'not found');
 }

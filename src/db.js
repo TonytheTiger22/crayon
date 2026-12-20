@@ -95,6 +95,20 @@ export const STATEMENTS = [
     target TEXT,
     detail TEXT,
     created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS visits_daily (
+    day TEXT PRIMARY KEY,
+    visitors INTEGER NOT NULL DEFAULT 0,
+    views INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS visit_hashes (
+    day TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    PRIMARY KEY (day, hash))`,
+  `CREATE TABLE IF NOT EXISTS visits_country (
+    day TEXT NOT NULL,
+    country TEXT NOT NULL,
+    visitors INTEGER NOT NULL DEFAULT 0,
+    views INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, country))`,
 ];
 
 // A setting saved from the admin page wins over the value in wrangler.jsonc.

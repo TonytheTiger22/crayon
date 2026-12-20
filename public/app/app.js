@@ -45,11 +45,33 @@ class ApiError extends Error {
   constructor(status, body) { super(body.error || 'Something went wrong.'); this.status = status; this.body = body; }
 }
 
+// fetch with a time limit, so a stuck request shows an error instead of loading forever.
+async function fetchWithin(path, opts, ms = 20000) {
+  const ac = new AbortController();
+  const t = setTimeout(() => ac.abort(), ms);
+  try { return await fetch(path, { ...opts, signal: ac.signal }); }
+  catch (x) {
+    const e = new Error(x.name === 'AbortError'
+      ? `The server took more than ${ms / 1000} seconds to answer (${path}).`
+      : `Couldn't reach the server (${path}). Check your connection, or turn off browser shields or ad blockers for this site.`);
+    e.status = 0; e.body = {}; throw e;
+  } finally { clearTimeout(t); }
+}
+
+// Shown instead of an endless "Loading…" when the first request fails.
+function showLoadError(x) {
+  const status = x && x.status ? ` (error ${x.status})` : '';
+  render(h('div', { class: 'narrow card' },
+    h('h1', null, 'This page could not load'),
+    h('p', null, ((x && x.message) || 'Something went wrong.') + status),
+    h('button', { type: 'button', class: 'btn', onclick: () => location.reload() }, 'Try again')));
+}
+
 async function api(path, { method = 'GET', body, form } = {}) {
   const opts = { method, headers: {}, credentials: 'same-origin' };
   if (form) opts.body = form;
   else if (body !== undefined) { opts.body = JSON.stringify(body); opts.headers['content-type'] = 'application/json'; }
-  const res = await fetch(path, opts);
+  const res = await fetchWithin(path, opts, form ? 300000 : 20000);
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && !path.startsWith('/api/auth/')) { me = null; showSignIn(); throw new ApiError(401, data); }
   if (!res.ok) throw new ApiError(res.status, data);
@@ -107,13 +129,14 @@ function showSignIn(prefill = '') {
   const err = h('p', { class: 'err', role: 'alert' });
   const email = h('input', { type: 'email', name: 'email', autocomplete: 'email', required: true, value: prefill });
   const adult = h('input', { type: 'checkbox', name: 'adult', required: true });
-  const btn = h('button', { class: 'btn', type: 'submit' }, 'Email me a code');
+  const btn = h('button', { class: 'btn', type: 'submit' }, 'Sign in');
   const form = h('form', {
     onsubmit: async (e) => {
       e.preventDefault(); err.textContent = ''; btn.disabled = true;
       try {
-        await api('/api/auth/request', { method: 'POST', body: { email: email.value, adult: adult.checked } });
-        showCode(email.value.trim().toLowerCase());
+        const r = await api('/api/auth/request', { method: 'POST', body: { email: email.value, adult: adult.checked } });
+        if (r.signed_in) { await refreshMe(); location.hash = '#/'; route(); }
+        else showCode(email.value.trim().toLowerCase());
       } catch (x) { err.textContent = x.message; btn.disabled = false; }
     },
   },
@@ -124,7 +147,7 @@ function showSignIn(prefill = '') {
 
   render(h('div', { class: 'narrow card' },
     h('h1', null, 'Sign in'),
-    h('p', { class: 'muted' }, "We'll email you a 6-digit code. No password needed. New here? Your archive is created when you sign in for the first time."),
+    h('p', { class: 'muted' }, 'Sign in with your email address. No password needed. New here? Your archive is created the first time you sign in.'),
     form,
     h('p', { class: 'muted small-text' }, 'Accounts are for parents and other adults. We never ask for details about your children.')));
   email.focus();
@@ -654,7 +677,7 @@ async function route() {
 }
 
 async function start() {
-  try { await refreshMe(); } catch { return; }
+  try { await refreshMe(); } catch (x) { if (x.status !== 401) showLoadError(x); return; }
   route();
 }
 

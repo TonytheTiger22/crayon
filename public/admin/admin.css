@@ -14,3 +14,12 @@ td select{min-height:36px;width:auto}
 .pill.no{background:var(--line)}
 .top nav .btn.small{min-height:34px}
 @media(max-width:700px){.top nav{flex-wrap:wrap;gap:10px}}
+.visits{width:100%;border-collapse:collapse;margin-top:8px}
+.visits th,.visits td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line)}
+.visits .bar-cell{width:40%}
+.visits .bar{display:block;height:10px;border-radius:5px;background:var(--soft);min-width:2px}
+.globe-row{display:grid;grid-template-columns:minmax(0,420px) 1fr;gap:24px;align-items:center}
+.globe{min-height:200px}
+.countries{list-style:none;margin:0;padding:0;columns:2;column-gap:24px}
+.countries li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);break-inside:avoid}
+@media (max-width:720px){.globe-row{grid-template-columns:1fr}.countries{columns:1}}
