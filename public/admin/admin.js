@@ -353,6 +353,23 @@ async function showSettings() {
   const [settings, { entries }] = await Promise.all([api('/api/admin/settings'), api('/api/admin/audit')]);
   render(
     h('h1', null, 'Settings'),
+    (() => {
+      const to = h('input', { type: 'email', placeholder: 'you@gmail.com', 'aria-label': 'Send test email to' });
+      const out = h('pre', { class: 'smtp-log', hidden: true });
+      const btn = h('button', { type: 'button', class: 'btn small' }, 'Send test email');
+      btn.addEventListener('click', async () => {
+        btn.disabled = true; out.hidden = false; out.textContent = 'Sending…';
+        try {
+          const r = await api('/api/admin/test-email', { method: 'POST', body: { to: to.value } });
+          out.textContent = (r.ok ? 'Accepted by the mail server. Check the inbox and spam.\n\n' : 'Not sent.\n\n') + r.log.join('\n');
+        } catch (x) { out.textContent = x.message; }
+        btn.disabled = false;
+      });
+      return h('section', { class: 'block card' },
+        h('h2', { style: 'margin-top:0' }, 'Test email'),
+        h('p', null, 'Sends a test email through the hello@ mailbox and shows what the mail server said.'),
+        h('div', { class: 'row' }, to, btn), out);
+    })(),
     h('section', { class: 'block card' },
       h('h2', { style: 'margin-top:0' }, 'Test the archive yourself'),
       h('p', null, 'Open the archive signed in as your own account, without an emailed code. This only works for the address in the ADMIN_EMAIL secret, never for anyone else.'),

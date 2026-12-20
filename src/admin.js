@@ -14,6 +14,7 @@ import {
 import { SESSION_COOKIE, LOGIN_COOKIE, CODE_MINUTES, issueCode, checkCode, codeEmail } from './auth.js';
 import { PLAN_LIMITS, deleteAccountData } from './catalogue.js';
 import { sendEmail } from './email.js';
+import { sendSmtp } from './smtp.js';
 import { visitStats, countryStats } from './visits.js';
 import { listCoupons, createCoupon, setCouponDisabled, normCode } from './coupons.js';
 
@@ -182,6 +183,27 @@ async function getSettings(env) {
   return json({ own_email_set: EMAIL_RE.test(normEmail(env.ADMIN_EMAIL)) });
 }
 
+// Sends a test email and returns the mail server's replies, to see why mail isn't arriving.
+async function testEmail(request, env) {
+  const d = await readJson(request);
+  const to = normEmail(d && d.to);
+  if (!EMAIL_RE.test(to)) return error(400, 'Enter an email address to send the test to.');
+  if (!env.SMTP_PASSWORD) return json({ ok: false, log: ['The Worker has no SMTP_PASSWORD secret, so it cannot send through the mailbox.'] });
+  const log = [];
+  try {
+    await sendSmtp(env, {
+      from: env.MAIL_FROM || 'Crayons on the Wall <hello@crayonsonthewall.com>',
+      to, subject: 'Test email from Crayons on the Wall',
+      text: 'This is a test email from the Crayons on the Wall admin page. If you can read this, sign-in codes can reach this address.',
+    }, log);
+    await audit(env, 'email.test', to);
+    return json({ ok: true, log });
+  } catch (e) {
+    log.push(`failed: ${e && e.message}`);
+    return json({ ok: false, log });
+  }
+}
+
 async function listAudit(env) {
   const { results } = await env.DB.prepare('SELECT action, target, detail, created_at FROM admin_audit ORDER BY created_at DESC LIMIT 200').all();
   return json({ entries: results });
@@ -242,5 +264,6 @@ export async function adminApi(request, env, url, path) {
   }
   if (path === '/api/admin/settings' && method === 'GET') return getSettings(env);
   if (path === '/api/admin/audit' && method === 'GET') return listAudit(env);
+  if (path === '/api/admin/test-email' && method === 'POST') return testEmail(request, env);
   return error(404, 'not found');
 }
