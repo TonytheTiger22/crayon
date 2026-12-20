@@ -23,3 +23,4 @@ td select{min-height:36px;width:auto}
 .countries{list-style:none;margin:0;padding:0;columns:2;column-gap:24px}
 .countries li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);break-inside:avoid}
 @media (max-width:720px){.globe-row{grid-template-columns:1fr}.countries{columns:1}}
+.smtp-log{white-space:pre-wrap;font-size:13px;background:#f6f2f8;border-radius:10px;padding:12px;margin-top:12px;max-height:320px;overflow:auto}

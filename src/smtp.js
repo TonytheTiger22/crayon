@@ -19,12 +19,13 @@ const header = (s) => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${b64(s)}?=`);
 // Splits base64 into 76-character lines, as mail servers expect.
 const wrap = (s) => s.replace(/.{1,76}/g, '$&\r\n');
 
-export async function sendSmtp(env, { from, to, subject, text }) {
+export async function sendSmtp(env, { from, to, subject, text }, log = null) {
   const host = env.SMTP_HOST || 'mail.privateemail.com';
   const port = Number(env.SMTP_PORT || 465);
   const user = env.SMTP_USER || /<(.+)>/.exec(from)?.[1] || from;
   // SMTP_SECURE "off" is only for local testing against a plain test server.
   const mode = env.SMTP_SECURE === 'off' ? 'off' : port === 465 ? 'on' : 'starttls';
+  if (log) log.push(`connecting to ${host}:${port}`);
   const socket = connect({ hostname: host, port }, { secureTransport: mode, allowHalfOpen: false });
   let sock = socket;
   let reader = sock.readable.getReader();
@@ -47,9 +48,11 @@ export async function sendSmtp(env, { from, to, subject, text }) {
       buf += dec.decode(value, { stream: true });
     }
   };
-  const cmd = async (line, ok) => {
+  const cmd = async (line, ok, shown) => {
     if (line != null) await writer.write(enc.encode(line + '\r\n'));
+    if (log && line != null) log.push(`> ${shown || line.split('\r\n')[0]}`);
     const r = await reply();
+    if (log) log.push(`< ${r.text}`);
     if (!ok.includes(r.code)) throw new Error(`SMTP ${r.code} after ${line ? line.split(' ')[0] : 'connect'}`);
     return r;
   };
@@ -65,8 +68,8 @@ export async function sendSmtp(env, { from, to, subject, text }) {
       await cmd('EHLO crayonsonthewall.com', [250]);
     }
     await cmd('AUTH LOGIN', [334]);
-    await cmd(b64(user), [334]);
-    await cmd(b64(env.SMTP_PASSWORD), [235]);
+    await cmd(b64(user), [334], `(user ${user})`);
+    await cmd(b64(env.SMTP_PASSWORD), [235], '(password)');
     const fromAddr = /<(.+)>/.exec(from)?.[1] || from;
     await cmd(`MAIL FROM:<${fromAddr}>`, [250]);
     await cmd(`RCPT TO:<${to}>`, [250, 251]);
@@ -86,7 +89,7 @@ export async function sendSmtp(env, { from, to, subject, text }) {
       '',
       wrap(b64(text.replace(/\r?\n/g, '\r\n'))),
     ].join('\r\n');
-    await cmd(`${message}\r\n.`, [250]);
+    await cmd(`${message}\r\n.`, [250], '(message)');
     await writer.write(enc.encode('QUIT\r\n')).catch(() => {});
   } finally {
     try { await sock.close(); } catch { /* already closed */ }
