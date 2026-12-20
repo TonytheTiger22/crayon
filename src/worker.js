@@ -57,6 +57,10 @@ export default {
       if (!env.WAITLIST) return json({ error: 'not available in this preview' }, 503);
       return join(request, env);
     }
+    // The visitor's country, so the landing page can show local prices.
+    if (url.pathname === '/api/geo') {
+      return json({ country: (request.cf && request.cf.country) || null });
+    }
     if (url.pathname.startsWith('/api/')) return api(request, env, url);
     return env.ASSETS.fetch(request);
   },
