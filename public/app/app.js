@@ -129,13 +129,14 @@ function showSignIn(prefill = '') {
   const err = h('p', { class: 'err', role: 'alert' });
   const email = h('input', { type: 'email', name: 'email', autocomplete: 'email', required: true, value: prefill });
   const adult = h('input', { type: 'checkbox', name: 'adult', required: true });
-  const btn = h('button', { class: 'btn', type: 'submit' }, 'Email me a code');
+  const btn = h('button', { class: 'btn', type: 'submit' }, 'Sign in');
   const form = h('form', {
     onsubmit: async (e) => {
       e.preventDefault(); err.textContent = ''; btn.disabled = true;
       try {
-        await api('/api/auth/request', { method: 'POST', body: { email: email.value, adult: adult.checked } });
-        showCode(email.value.trim().toLowerCase());
+        const r = await api('/api/auth/request', { method: 'POST', body: { email: email.value, adult: adult.checked } });
+        if (r.signed_in) { await refreshMe(); location.hash = '#/'; route(); }
+        else showCode(email.value.trim().toLowerCase());
       } catch (x) { err.textContent = x.message; btn.disabled = false; }
     },
   },
@@ -146,7 +147,7 @@ function showSignIn(prefill = '') {
 
   render(h('div', { class: 'narrow card' },
     h('h1', null, 'Sign in'),
-    h('p', { class: 'muted' }, "We'll email you a 6-digit code. No password needed. New here? Your archive is created when you sign in for the first time."),
+    h('p', { class: 'muted' }, 'Sign in with your email address. No password needed. New here? Your archive is created the first time you sign in.'),
     form,
     h('p', { class: 'muted small-text' }, 'Accounts are for parents and other adults. We never ask for details about your children.')));
   email.focus();

@@ -95,6 +95,31 @@ If you didn't ask for this, you can ignore this email.
 Crayons on the Wall
 https://crayonsonthewall.com`;
 
+// Signs the browser in as this email, creating the account on first sign-in.
+async function startSession(request, env, email, extra = {}) {
+  let account = await env.DB.prepare('SELECT id FROM accounts WHERE email = ?1').bind(email).first();
+  if (!account) {
+    account = { id: newId() };
+    await env.DB.prepare('INSERT INTO accounts (id, email, plan, created_at) VALUES (?1, ?2, ?3, ?4)')
+      .bind(account.id, email, 'free', now()).run();
+  }
+
+  const token = newToken();
+  await env.DB.prepare(
+    `INSERT INTO sessions (id, token_hash, account_id, device, created_at, last_seen_at, expires_at)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6)`
+  ).bind(newId(), await sha256(token), account.id, deviceLabel(request.headers.get('user-agent') || ''),
+    now(), addDays(SESSION_DAYS)).run();
+
+  const headers = new Headers({ 'content-type': 'application/json', 'cache-control': 'no-store' });
+  headers.append('set-cookie', cookie(SESSION_COOKIE, token, SESSION_DAYS * 86400));
+  headers.append('set-cookie', cookie(LOGIN_COOKIE, '', 0));
+  return new Response(JSON.stringify({ ok: true, ...extra }), { headers });
+}
+
+// EMAIL_CODES "off" (wrangler.jsonc): no code, the email alone signs in. Set it to "on" to bring codes back.
+const codesOn = (env) => String(env.EMAIL_CODES || 'on').toLowerCase() !== 'off';
+
 export async function requestCode(request, env) {
   const d = await readJson(request);
   if (!d) return error(400, 'bad request');
@@ -102,6 +127,7 @@ export async function requestCode(request, env) {
   if (!EMAIL_RE.test(email)) return error(400, 'Please enter a valid email address.');
   if (d.adult !== true) return error(400, 'Accounts are for adults. Please confirm you are 18 or older.');
   if (!(await ipAllowed(request, env))) return error(429, 'Too many tries. Please wait a minute.');
+  if (!codesOn(env)) return startSession(request, env, email, { signed_in: true });
 
   const issued = await issueCode(env, { email, purpose: 'login' });
   if (issued.limited) return error(429, 'We sent a few codes already. Please wait 15 minutes, or use the newest code.');
@@ -121,24 +147,7 @@ export async function verifyCode(request, env) {
   const result = await checkCode(env, request, email, 'login', d.code);
   if (result.error) return error(400, result.error);
 
-  let account = await env.DB.prepare('SELECT id FROM accounts WHERE email = ?1').bind(email).first();
-  if (!account) {
-    account = { id: newId() };
-    await env.DB.prepare('INSERT INTO accounts (id, email, plan, created_at) VALUES (?1, ?2, ?3, ?4)')
-      .bind(account.id, email, 'free', now()).run();
-  }
-
-  const token = newToken();
-  await env.DB.prepare(
-    `INSERT INTO sessions (id, token_hash, account_id, device, created_at, last_seen_at, expires_at)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6)`
-  ).bind(newId(), await sha256(token), account.id, deviceLabel(request.headers.get('user-agent') || ''),
-    now(), addDays(SESSION_DAYS)).run();
-
-  const headers = new Headers({ 'content-type': 'application/json', 'cache-control': 'no-store' });
-  headers.append('set-cookie', cookie(SESSION_COOKIE, token, SESSION_DAYS * 86400));
-  headers.append('set-cookie', cookie(LOGIN_COOKIE, '', 0));
-  return new Response(JSON.stringify({ ok: true }), { headers });
+  return startSession(request, env, email);
 }
 
 // Returns {account, session} for a valid session cookie, or null.

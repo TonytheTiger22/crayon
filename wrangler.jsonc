@@ -27,6 +27,9 @@
     { "name": "LOGIN_LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
   ],
   "vars": {
+    // "on": sign-in needs a 6-digit code sent by email. "off": typing the email signs you in
+    // straight away (no code, so anyone who knows an address can open that archive).
+    "EMAIL_CODES": "off",
     "MAIL_FROM": "Crayons on the Wall <hello@crayonsonthewall.com>"
   },
   // Daily clean-up of expired login codes and sessions.
