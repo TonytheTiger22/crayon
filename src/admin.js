@@ -309,7 +309,12 @@ async function openOwnArchive(request, env) {
 
 export async function adminApi(request, env, url, path) {
   const method = request.method;
-  if (!enabled(env)) return error(503, 'Admin is switched off. Set the ADMIN_EMAIL secret (your email address) or the ADMIN_PASSWORD secret (12+ characters) to turn it on.');
+  if (!enabled(env)) {
+    const tooShort = typeof env.ADMIN_PASSWORD === 'string' && env.ADMIN_PASSWORD.length > 0;
+    return error(503, tooShort
+      ? `ADMIN_PASSWORD is set but has only ${env.ADMIN_PASSWORD.length} characters. It needs at least 12. Change it on the Worker, or set the ADMIN_EMAIL secret to sign in with an emailed code.`
+      : "The Worker can't see an ADMIN_PASSWORD or ADMIN_EMAIL secret. Add one under the Worker's Settings, Variables and Secrets, with the type Secret (a plain variable is removed by the next deploy).");
+  }
 
   if (path === '/api/admin/methods' && method === 'GET') return json({ code: !!adminEmail(env), password: passwordOn(env) });
   if (path === '/api/admin/code' && method === 'POST') return requestAdminCode(request, env);
