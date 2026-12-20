@@ -53,6 +53,11 @@ async function join(request, env) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    // Always use https (phones show "Not secure" on plain http). Local dev stays on http.
+    if (url.protocol === 'http:' && url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') {
+      url.protocol = 'https:';
+      return Response.redirect(url.toString(), 301);
+    }
     countVisit(request, env, ctx, url);
     if (url.pathname === '/api/join') {
       if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
