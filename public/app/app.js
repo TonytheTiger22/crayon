@@ -166,7 +166,7 @@ function showCode(email) {
 
   render(h('div', { class: 'narrow card' },
     h('h1', null, 'Check your email'),
-    h('p', { class: 'muted' }, `If ${email} can sign in, a code is on its way. It works for 10 minutes, in this browser.`),
+    h('p', { class: 'muted' }, `If ${email} can sign in, a code is on its way. It works for 10 minutes. After that, this device stays signed in for 30 days.`),
     form,
     h('div', { class: 'row' },
       h('button', { class: 'btn link', type: 'button', onclick: () => showSignIn(email) }, 'Use a different email'),

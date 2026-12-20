@@ -29,7 +29,7 @@
   "vars": {
     // "on": sign-in needs a 6-digit code sent by email. "off": typing the email signs you in
     // straight away (no code, so anyone who knows an address can open that archive).
-    "EMAIL_CODES": "off",
+    "EMAIL_CODES": "on",
     "MAIL_FROM": "Crayons on the Wall <hello@crayonsonthewall.com>"
   },
   // Daily clean-up of expired login codes and sessions.
