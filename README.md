@@ -16,6 +16,15 @@ Landing page and waitlist for Crayons on the Wall, deployed as a Cloudflare Work
 2. **Email:** in the Cloudflare dashboard, onboard crayonsonthewall.com under Email Service → Email Sending, so `hello@crayonsonthewall.com` can send. Alternatively set a `POSTMARK_TOKEN` secret to send through Postmark instead.
 3. **Who can sign up:** `SIGNUP_MODE` in `wrangler.jsonc` is `waitlist`, so only emails on the waitlist can create an account. Set it to `open` to let anyone in.
 
+## Admin
+
+The admin page is at /admin/. It is off until these secrets are set (Worker → Settings → Variables and Secrets → Add → Secret):
+
+- `ADMIN_PASSWORD` – the admin password, 12+ characters.
+- `ADMIN_EMAIL` – your own email address. Admin → Settings → "Open my archive" signs you in to the archive as that account without an emailed code. It works for that one address only.
+
+Admin shows accounts, counts, the waitlist and coupons. It never shows families' drawings, drawing names, folders or events. Every admin change is logged under Settings → Admin activity.
+
 ## Run locally
 
 ```
