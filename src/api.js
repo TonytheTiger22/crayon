@@ -4,6 +4,9 @@ import { error } from './util.js';
 import { ensureSchema } from './db.js';
 import * as auth from './auth.js';
 import * as cat from './catalogue.js';
+import { adminApi } from './admin.js';
+import { EmailUnavailable } from './email.js';
+import { redeemCoupon } from './coupons.js';
 
 const ID = '([0-9a-f]{32})';
 
@@ -23,6 +26,8 @@ export async function api(request, env, url) {
   try {
     await ensureSchema(env.DB);
 
+    if (path.startsWith('/api/admin/')) return await adminApi(request, env, url, path);
+
     if (path === '/api/auth/request' && method === 'POST') return await auth.requestCode(request, env);
     if (path === '/api/auth/verify' && method === 'POST') return await auth.verifyCode(request, env);
 
@@ -37,6 +42,7 @@ export async function api(request, env, url) {
     if (path === '/api/account/email' && method === 'POST') return await auth.requestEmailChange(request, env, ctx);
     if (path === '/api/account/email/verify' && method === 'POST') return await auth.verifyEmailChange(request, env, ctx);
     if (path === '/api/account' && method === 'DELETE') return await cat.deleteAccount(request, env, ctx);
+    if (path === '/api/coupon' && method === 'POST') return await redeemCoupon(request, env, ctx);
     if (path === '/api/export' && method === 'GET') return await cat.exportArchive(env, ctx);
 
     if (path === '/api/folders' && method === 'GET') return await cat.listFolders(env, ctx);
@@ -65,6 +71,9 @@ export async function api(request, env, url) {
 
     return error(404, 'not found');
   } catch (e) {
+    if (e instanceof EmailUnavailable) {
+      return error(503, "We can't send emails yet, so sign-in codes can't be sent. Please try again later.");
+    }
     // Log the error type only: never names, emails or other things the parent typed.
     console.error('api error', e && e.name, e && e.code);
     return error(500, 'Something went wrong. Please try again.');

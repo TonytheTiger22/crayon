@@ -10,6 +10,7 @@ import {
   getCookie, cookie, EMAIL_RE, normEmail, readJson, deviceLabel,
 } from './util.js';
 import { sendEmail } from './email.js';
+import { getSetting } from './db.js';
 
 export const SESSION_COOKIE = '__Host-cotw_s';
 const LOGIN_COOKIE = '__Host-cotw_l';
@@ -38,7 +39,7 @@ async function ipAllowed(request, env) {
 // Who may create a new account. "waitlist" (the default) lets in only emails that are
 // on the waitlist; "open" lets anyone in. Existing accounts can always sign in.
 async function mayCreateAccount(env, email) {
-  if ((env.SIGNUP_MODE || 'waitlist') === 'open') return true;
+  if ((await getSetting(env, 'signup_mode', env.SIGNUP_MODE || 'waitlist')) === 'open') return true;
   if (!env.WAITLIST) return false;
   try {
     const row = await env.WAITLIST.prepare('SELECT 1 FROM signups WHERE email = ?1').bind(email).first();
@@ -167,7 +168,7 @@ export async function currentSession(request, env) {
   const token = getCookie(request, SESSION_COOKIE);
   if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
   const row = await env.DB.prepare(
-    `SELECT s.id AS session_id, s.last_seen_at, a.id, a.email, a.plan, a.created_at
+    `SELECT s.id AS session_id, s.last_seen_at, a.id, a.email, a.plan, a.plan_until, a.created_at
      FROM sessions s JOIN accounts a ON a.id = s.account_id
      WHERE s.token_hash = ?1 AND s.expires_at > ?2`
   ).bind(await sha256(token), now()).first();
@@ -177,7 +178,15 @@ export async function currentSession(request, env) {
     await env.DB.prepare('UPDATE sessions SET last_seen_at = ?1, expires_at = ?2 WHERE id = ?3')
       .bind(now(), addDays(SESSION_DAYS), row.session_id).run();
   }
-  return { account: { id: row.id, email: row.email, plan: row.plan, created_at: row.created_at }, sessionId: row.session_id };
+  // A plan from a coupon ends at plan_until; after that the account is back on free.
+  const lapsed = row.plan_until && row.plan_until <= now();
+  return {
+    account: {
+      id: row.id, email: row.email, created_at: row.created_at,
+      plan: lapsed ? 'free' : row.plan, plan_until: lapsed ? null : row.plan_until,
+    },
+    sessionId: row.session_id,
+  };
 }
 
 export async function logout(env, ctx) {
@@ -244,5 +253,7 @@ export async function cleanup(env) {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM login_codes WHERE expires_at < ?1').bind(cutoff),
     env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?1').bind(now()),
+    env.DB.prepare('DELETE FROM admin_sessions WHERE expires_at < ?1').bind(now()),
+    env.DB.prepare('DELETE FROM admin_attempts WHERE created_at < ?1').bind(cutoff),
   ]);
 }
