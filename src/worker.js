@@ -1,5 +1,10 @@
-// Cloudflare Worker: serves the static site from ./public and handles
-// POST /api/join, which saves a waitlist sign-up to the D1 database bound as WAITLIST.
+// Cloudflare Worker: serves the static site from ./public, handles
+// POST /api/join (waitlist sign-ups, D1 database WAITLIST), and runs the archive API
+// under /api/* (src/api.js) for the dashboard at /app/.
+
+import { api } from './api.js';
+import { ensureSchema } from './db.js';
+import { cleanup } from './auth.js';
 
 const ROLES = ['Parent', 'Grandparent', 'Other relative or friend', 'Teacher or carer'];
 const INTERESTS = ['whatsapp', 'books', 'gifts'];
@@ -49,8 +54,17 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/api/join') {
       if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
+      if (!env.WAITLIST) return json({ error: 'not available in this preview' }, 503);
       return join(request, env);
     }
+    if (url.pathname.startsWith('/api/')) return api(request, env, url);
     return env.ASSETS.fetch(request);
+  },
+
+  // Daily clean-up of expired login codes and sessions (cron trigger in wrangler.jsonc).
+  async scheduled(event, env) {
+    if (!env.DB) return;
+    await ensureSchema(env.DB);
+    await cleanup(env);
   },
 };

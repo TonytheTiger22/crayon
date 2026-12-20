@@ -1,0 +1,4 @@
+# Copy to .dev.vars for local development with `npx wrangler dev`.
+AUTH_SECRET=change-me-to-a-long-random-string-of-at-least-32-characters
+DEV_LOG_EMAIL=1
+SIGNUP_MODE=open

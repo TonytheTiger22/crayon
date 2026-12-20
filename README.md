@@ -3,9 +3,27 @@
 Landing page and waitlist for Crayons on the Wall, deployed as a Cloudflare Worker with static assets.
 
 - `public/` – the site: `index.html`, `privacy.html` (served at /privacy), favicon, self-hosted fonts
-- `src/worker.js` – serves `public/` and handles `POST /api/join`, saving sign-ups to D1
-- `wrangler.jsonc` – Worker config; the D1 database `crayons-waitlist` (binding `WAITLIST`) is created on first deploy
-- `schema.sql` – the `signups` table (the worker also creates it on first sign-up)
+- `public/app/` – the archive dashboard at /app/ (plain JavaScript, no third-party code)
+- `src/worker.js` – serves `public/`, handles `POST /api/join` (waitlist) and routes `/api/*` to the archive API
+- `src/api.js`, `src/auth.js`, `src/catalogue.js` – archive API: email-code sign-in, sessions, folders, events, drawings, export, account deletion
+- `src/jpeg.js` – strips EXIF/GPS and other metadata from uploaded JPEGs; `src/zip.js` – streaming ZIP for exports
+- `wrangler.jsonc` – Worker config. D1 `crayons-waitlist` (binding `WAITLIST`), D1 `crayons-archive` (binding `DB`, EU jurisdiction) and R2 `crayons-drawings` (binding `DRAWINGS`, EU jurisdiction) are created on first deploy
+- `schema.sql` – the `signups` table; `schema-app.sql` – the archive tables (the worker creates all tables on first use)
+
+## Archive: one-time setup before the first deploy
+
+1. **Secret:** `npx wrangler secret put AUTH_SECRET` with a random string of 32+ characters (e.g. `openssl rand -hex 32`). Sign-in fails without it.
+2. **Email:** in the Cloudflare dashboard, onboard crayonsonthewall.com under Email Service → Email Sending, so `hello@crayonsonthewall.com` can send. Alternatively set a `POSTMARK_TOKEN` secret to send through Postmark instead.
+3. **Who can sign up:** `SIGNUP_MODE` in `wrangler.jsonc` is `waitlist`, so only emails on the waitlist can create an account. Set it to `open` to let anyone in.
+
+## Run locally
+
+```
+npm i -D wrangler
+cp .dev.vars.example .dev.vars   # dev secret, prints emails to the console, open sign-up
+npx wrangler dev
+```
+Open http://localhost:8787/app/ and copy the sign-in code from the terminal.
 
 Cloudflare build settings: build command empty, deploy command `npx wrangler deploy`.
 
