@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crayons on the Wall</title>
+<meta name="description" content="Keep every drawing your child makes in a private family gallery, and turn the best ones into illustrated stories and printed keepsake books. Join the waitlist.">
+<meta property="og:title" content="Crayons on the Wall">
+<meta property="og:description" content="Keep every drawing. Turn the best ones into stories they'll treasure.">
+<meta property="og:url" content="https://crayonsonthewall.com/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+:root,:root[data-theme]{color-scheme:light;
+--bg:#fdf8f4;
+--ink:#2e2a3d;
+--soft:#5e5873;
+--blue:#5a6fc0;
+--blueband:#e4dcfb;
+--sun:#ffe08a;
+--red:#c94f6d;
+--pink:#fbd9e1;
+--purple:#b8a2f0;
+--panel:#ffffff;
+--line:#ece3ef;
+--wall:#fbe9df;
+--mint:#d9f2e6;
+--sky:#dcecfb}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.logo{font-family:Fraunces,Georgia,serif;line-height:1.05;margin:0}
+h1{font-size:clamp(36px,5vw,54px);font-weight:500;letter-spacing:-.01em}
+h2{font-size:clamp(30px,4vw,44px);font-weight:500;margin-bottom:14px}
+h3{font-size:22px;font-weight:600;margin-bottom:6px}
+p{margin:0 0 12px;max-width:62ch}
+a{color:inherit}
+img,svg{max-width:100%}
+.band{padding-block:clamp(40px,6vw,88px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+
+/* nav */
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:2px solid var(--line);padding:10px max(5vw,16px)}
+nav .in{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.logo{font-size:22px;font-weight:600;text-decoration:none;display:flex;align-items:center;gap:10px}
+.logo svg{width:34px;height:34px}
+nav .links{display:flex;gap:18px;margin-left:auto;flex-wrap:wrap;align-items:center}
+nav .links a{text-decoration:none;font-weight:600}
+nav .links a:hover{color:var(--blue)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 22px;border-radius:999px;border:0;background:var(--red);color:#fff;font:500 16px "DM Sans",system-ui,sans-serif;text-decoration:none;cursor:pointer}
+.btn:hover{filter:brightness(1.07)}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+@media(max-width:640px){nav .links a:not(.btn){display:none}}
+
+/* hero */
+.hero{background:var(--wall)}
+.hero .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(24px,4vw,56px);align-items:center}
+.hero p.lead{font-size:clamp(18px,1.8vw,21px);color:var(--soft);margin:18px 0 22px}
+.hero .art{width:100%;height:auto;display:block}
+@media(max-width:820px){.hero .in{grid-template-columns:minmax(0,1fr)}.hero .art{order:-1;max-height:340px}}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;padding:0;list-style:none}
+.chips li{background:var(--panel);border:2px solid var(--line);border-radius:999px;padding:4px 14px;font-weight:600;font-size:15px}
+
+/* form */
+form{display:grid;gap:10px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>*{flex:1 1 220px}
+input,select{font:16px "DM Sans",sans-serif;min-height:48px;padding:0 14px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--ink);width:100%}
+input:focus,select:focus{border-color:var(--blue);outline:none}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.err{color:#a3243f;font-weight:600;font-size:15px}
+.cta .err{color:#8a1730}
+label.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+fieldset{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px 16px}
+fieldset legend{font-weight:700;margin-bottom:4px;width:100%}
+.check{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:600}
+.check input{width:22px;min-height:22px;height:22px;accent-color:var(--red)}
+.note{font-size:14px;color:var(--soft)}
+.done{background:var(--panel);border:2px dashed var(--blue);border-radius:16px;padding:16px 18px;font-weight:600}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(18px,3vw,36px);margin-top:28px}
+@media(max-width:820px){.steps{grid-template-columns:minmax(0,1fr)}}
+.step svg{width:100%;height:150px;display:block;margin-bottom:12px}
+.step p{color:var(--soft)}
+
+/* continuity band */
+.world{background:var(--blueband);color:var(--ink)}
+.world .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:clamp(24px,4vw,56px);align-items:center}
+.world p{color:var(--soft)}
+@media(max-width:820px){.world .in{grid-template-columns:minmax(0,1fr)}}
+.timeline{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.tile{background:#fff;box-shadow:0 10px 24px rgba(90,70,140,.12);color:#1d2033;border-radius:18px;padding:12px;transform:rotate(var(--r,0deg))}
+.tile svg{width:100%;height:auto;display:block}
+.tile b{display:block;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:16px;margin-top:6px}
+.tile span{font-size:14px;color:#555a70}
+
+/* grandparents */
+.gp .in{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center}
+@media(max-width:820px){.gp .in{grid-template-columns:minmax(0,1fr)}}
+.gp ul{padding-left:20px;margin:8px 0 0}
+.gp li{margin-bottom:8px}
+
+/* plans */
+.plans{background:var(--sky)}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:24px}
+@media(max-width:1000px){.grid4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.grid4{grid-template-columns:minmax(0,1fr)}}
+.plan{background:var(--panel);border:2px solid var(--line);border-radius:20px;padding:22px;display:flex;flex-direction:column}
+.plan.hi{border-color:#f2a7b8;box-shadow:0 12px 30px rgba(201,79,109,.14)}
+.plan .price{font-family:Fraunces,Georgia,serif;font-size:34px;font-weight:600;margin:8px 0 2px}
+.plan .per{color:var(--soft);font-size:15px;margin-bottom:12px}
+.plan ul{padding-left:18px;margin:0;font-size:16px}
+.plan li{margin-bottom:6px}
+.tag{align-self:flex-start;background:var(--red);color:#fff;border-radius:999px;padding:2px 12px;font-size:14px;font-weight:700;margin-bottom:8px}
+
+/* promises */
+.promises{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;margin-top:24px}
+@media(max-width:900px){.promises{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.promises{grid-template-columns:minmax(0,1fr)}}
+.promises div{border-top:6px solid var(--purple);padding-top:12px}
+.promises p{color:var(--soft);font-size:16px}
+
+/* faq */
+details{border-bottom:2px solid var(--line);padding:14px 0}
+summary{font-weight:700;font-size:18px;cursor:pointer;min-height:32px}
+details p{margin-top:10px;color:var(--soft)}
+
+/* cta */
+.cta{background:var(--pink);color:var(--ink)}
+.cta .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:clamp(24px,4vw,56px);align-items:center}
+@media(max-width:820px){.cta .in{grid-template-columns:minmax(0,1fr)}}
+.cta p{color:var(--soft)}
+.cta .note{color:var(--soft)}
+
+
+.cta .done{background:#fff}
+
+footer{background:var(--mint);color:var(--ink)}
+footer .in{display:flex;flex-wrap:wrap;gap:16px 32px;justify-content:space-between;align-items:center}
+footer a{color:inherit}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="in">
+    <a class="logo" href="#top" aria-label="Crayons on the Wall home">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><g transform="rotate(-35 20 20)"><rect x="14" y="4" width="12" height="26" rx="3" fill="#f29aa8"/><rect x="14" y="11" width="12" height="4" fill="#ffe08a"/><path d="M14 30h12l-6 8z" fill="#f2a08f"/><path d="M18.5 35h3l-1.5 3z" fill="#f29aa8"/></g></svg>
+      Crayons on the Wall
+    </a>
+    <div class="links">
+      <a href="#how">How it works</a>
+      <a href="#grandparents">For grandparents</a>
+      <a href="#plans">Plans</a>
+      <a href="#faq">Questions</a>
+      <a class="btn" href="#join">Join the waitlist</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero band" id="top">
+  <div class="in">
+    <div>
+      <h1>Keep every drawing. Turn the best ones into stories they'll treasure.</h1>
+      <p class="lead">Snap your child's artwork on WhatsApp or upload it here. We keep it safe in a private family gallery and turn their own characters into illustrated storybooks and printed keepsakes.</p>
+      <form id="heroForm" data-form="hero" novalidate>
+        <input class="hp" type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <div class="row">
+          <label class="vh" for="heroEmail">Email address</label>
+          <input id="heroEmail" type="email" placeholder="Your email address" autocomplete="email" required>
+          <button class="btn" type="submit">Join the waitlist</button>
+        </div>
+        <p class="note">Be first in when we open to families in Europe. We'll only email you about Crayons on the Wall. See our <a href="/privacy">privacy notice</a>.</p>
+      </form>
+      <ul class="chips">
+        <li>First 20 drawings free</li>
+        <li>WhatsApp or web</li>
+        <li>Printed books</li>
+      </ul>
+    </div>
+
+    <svg class="art" viewBox="0 0 640 500" role="img" aria-label="An open hardcover keepsake book showing a child's framed crayon drawing of a house, sun and family, beside a phone with a gallery of drawings and two crayons">
+      <rect width="640" height="500" rx="28" fill="#f6e3ea"/>
+      <circle cx="560" cy="70" r="120" fill="#fbeef2"/>
+      <ellipse cx="300" cy="420" rx="250" ry="22" fill="#e5cbd5"/>
+      <!-- book -->
+      <path d="M60 110q120 -26 240 6v300q-120 -30 -240 -6z" fill="#fffdf9" stroke="#e6d6de" stroke-width="2"/>
+      <path d="M540 110q-120 -26 -240 6v300q120 -30 240 -6z" fill="#fffaf5" stroke="#e6d6de" stroke-width="2"/>
+      <path d="M300 116v300" stroke="#e0ccd6" stroke-width="3"/>
+      <path d="M296 120q4 150 0 296" stroke="#f1e4ea" stroke-width="8" opacity=".7"/>
+      <rect x="92" y="150" width="176" height="150" rx="4" fill="#fff" stroke="#e8dde3" stroke-width="2"/>
+      <rect x="104" y="162" width="152" height="126" fill="#fdf7ee"/>
+      <g transform="translate(106 166) scale(0.83)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="150" cy="38" r="16" fill="#ffe7a3" stroke="#f2c35c" stroke-width="4"/>
+<path d="M30 70l36-30 36 30" stroke="#e27f90" stroke-width="5"/>
+<path d="M38 68v40h56V68" stroke="#7f93d9" stroke-width="5"/>
+<path d="M58 108V88h14v20" stroke="#8fd1ac" stroke-width="4"/>
+<circle cx="124" cy="80" r="7" stroke="#8f74d6" stroke-width="4"/><path d="M124 87v16M114 94h20M124 103l-7 9M124 103l7 9" stroke="#8f74d6" stroke-width="4"/>
+<circle cx="148" cy="88" r="5" stroke="#e27f90" stroke-width="4"/><path d="M148 93v11M141 98h14M148 104l-5 7M148 104l5 7" stroke="#e27f90" stroke-width="4"/>
+<path d="M12 116q40 -6 80 0t80 0" stroke="#8fd1ac" stroke-width="5"/></g>
+      <path d="M110 330h140M130 350h100" stroke="#d6c8d0" stroke-width="5" stroke-linecap="round"/>
+      <text x="420" y="176" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-size="19" font-weight="600" fill="#2e2a3d">The house on the hill</text>
+      <text x="420" y="202" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="13" fill="#8a8299">Drawn at age 5</text>
+      <path d="M344 236h152M344 258h152M344 280h140M344 302h152M344 324h120M344 346h148" stroke="#ddd3da" stroke-width="5" stroke-linecap="round"/>
+      <!-- phone -->
+      <g transform="rotate(8 560 330)">
+        <rect x="500" y="230" width="112" height="210" rx="18" fill="#2e2a3d"/>
+        <rect x="508" y="244" width="96" height="184" rx="10" fill="#fdf8f4"/>
+        <rect x="516" y="256" width="38" height="38" rx="5" fill="#dcecfb"/><rect x="558" y="256" width="38" height="38" rx="5" fill="#fbd9e1"/>
+        <rect x="516" y="298" width="38" height="38" rx="5" fill="#e4dcfb"/><rect x="558" y="298" width="38" height="38" rx="5" fill="#d9f2e6"/>
+        <rect x="516" y="340" width="38" height="38" rx="5" fill="#ffe7a3"/><rect x="558" y="340" width="38" height="38" rx="5" fill="#fbe9df"/>
+        <rect x="524" y="392" width="64" height="20" rx="10" fill="#c94f6d"/>
+      </g>
+      <!-- crayons -->
+      <g transform="rotate(-8 170 450)"><rect x="90" y="440" width="120" height="16" rx="4" fill="#b8a2f0"/><path d="M210 440l18 8-18 8z" fill="#b8a2f0"/><rect x="108" y="440" width="10" height="16" fill="#9e86e0"/></g>
+      <g transform="rotate(-3 240 470)"><rect x="150" y="462" width="120" height="16" rx="4" fill="#f29aa8"/><path d="M270 462l18 8-18 8z" fill="#f29aa8"/><rect x="168" y="462" width="10" height="16" fill="#e27f90"/></g>
+    </svg>
+  </div>
+</header>
+
+<section class="band" id="how">
+  <div class="in">
+    <h2>How it works</h2>
+    <p>Three steps from the fridge door to a book on the shelf.</p>
+    <div class="steps">
+      <div class="step">
+        <svg viewBox="0 0 300 150" aria-hidden="true">
+          <rect x="95" y="8" width="110" height="138" rx="16" fill="#1d2033"/>
+          <rect x="103" y="22" width="94" height="112" rx="6" fill="#e9fbe6"/>
+          <rect x="112" y="34" width="70" height="56" rx="10" fill="#fff" stroke="#8fd1ac" stroke-width="3"/>
+          <path d="M122 78q12 -30 26 -10q10 -16 24 4" fill="none" stroke="#b8a2f0" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="166" cy="48" r="6" fill="#ffe08a"/>
+          <rect x="124" y="98" width="64" height="24" rx="10" fill="#8fd1ac"/>
+          <path d="M140 110h32" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+        </svg>
+        <h3>Snap and send</h3>
+        <p>Send a photo of a drawing to our WhatsApp number, or upload it on the website. We crop and clean it up for you.</p>
+      </div>
+      <div class="step">
+        <svg viewBox="0 0 300 150" aria-hidden="true">
+          <rect x="30" y="14" width="240" height="124" rx="14" fill="var(--panel)" stroke="var(--line)" stroke-width="3"/>
+          <rect x="46" y="30" width="60" height="46" rx="6" fill="#c7dbfb"/>
+          <rect x="120" y="30" width="60" height="46" rx="6" fill="#ffe08a"/>
+          <rect x="194" y="30" width="60" height="46" rx="6" fill="#e2d6ff"/>
+          <rect x="46" y="86" width="60" height="38" rx="6" fill="#ffc4d1"/>
+          <rect x="120" y="86" width="60" height="38" rx="6" fill="#b7e6c6"/>
+          <rect x="194" y="86" width="60" height="38" rx="6" fill="#ffd4a8"/>
+          <path d="M56 64q10 -20 20 -4q8 -12 20 2M130 56a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M206 66l14 -24 14 24z" fill="none" stroke="#1d2033" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <h3>Keep it forever</h3>
+        <p>Every drawing lands in a private gallery for each child, sorted by age and date, with room for your notes and their voice telling the story behind it.</p>
+      </div>
+      <div class="step">
+        <svg viewBox="0 0 300 150" aria-hidden="true">
+          <path d="M150 30q-50 -16 -100 0v104q50 -16 100 0z" fill="#fff" stroke="#c9bfd9" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M150 30q50 -16 100 0v104q-50 -16 -100 0z" fill="#fff" stroke="#c9bfd9" stroke-width="3" stroke-linejoin="round"/>
+          <rect x="62" y="40" width="76" height="66" fill="#fdf7ee"/><g transform="translate(64 44) scale(0.4)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="150" cy="38" r="16" fill="#ffe7a3" stroke="#f2c35c" stroke-width="4"/>
+<path d="M30 70l36-30 36 30" stroke="#e27f90" stroke-width="5"/>
+<path d="M38 68v40h56V68" stroke="#7f93d9" stroke-width="5"/>
+<path d="M58 108V88h14v20" stroke="#8fd1ac" stroke-width="4"/>
+<circle cx="124" cy="80" r="7" stroke="#8f74d6" stroke-width="4"/><path d="M124 87v16M114 94h20M124 103l-7 9M124 103l7 9" stroke="#8f74d6" stroke-width="4"/>
+<circle cx="148" cy="88" r="5" stroke="#e27f90" stroke-width="4"/><path d="M148 93v11M141 98h14M148 104l-5 7M148 104l5 7" stroke="#e27f90" stroke-width="4"/>
+<path d="M12 116q40 -6 80 0t80 0" stroke="#8fd1ac" stroke-width="5"/></g>
+          <path d="M170 50h60M170 66h60M170 82h48M170 98h60M170 114h36" stroke="#d6cde0" stroke-width="4" stroke-linecap="round"/>
+        </svg>
+        <h3>Stories starring their art</h3>
+        <p>Their characters come to life in illustrated stories and books. Order the best ones as printed hardcovers for the shelf, or for Grandma.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="world band">
+  <div class="in">
+    <div>
+      <h2>Characters that stay the same, story after story</h2>
+      <p>Most story tools forget everything once the story ends. Crayons on the Wall remembers. Each character keeps the name, the colours and the look your child gave it, and new drawings join the same world, so every new story picks up where the last one ended.</p>
+      <p>Over the years the archive grows into a world your child built, one drawing at a time.</p>
+    </div>
+    <div class="timeline" aria-label="One drawing growing into a book over a year">
+      <div class="tile" style="--r:-1deg">
+        <svg viewBox="0 0 120 100" aria-hidden="true"><rect width="120" height="100" rx="8" fill="#fbd9e1"/><rect x="14" y="12" width="92" height="76" fill="#fff"/><g transform="translate(18 16) scale(0.47)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="150" cy="38" r="16" fill="#ffe7a3" stroke="#f2c35c" stroke-width="4"/>
+<path d="M30 70l36-30 36 30" stroke="#e27f90" stroke-width="5"/>
+<path d="M38 68v40h56V68" stroke="#7f93d9" stroke-width="5"/>
+<path d="M58 108V88h14v20" stroke="#8fd1ac" stroke-width="4"/>
+<circle cx="124" cy="80" r="7" stroke="#8f74d6" stroke-width="4"/><path d="M124 87v16M114 94h20M124 103l-7 9M124 103l7 9" stroke="#8f74d6" stroke-width="4"/>
+<circle cx="148" cy="88" r="5" stroke="#e27f90" stroke-width="4"/><path d="M148 93v11M141 98h14M148 104l-5 7M148 104l5 7" stroke="#e27f90" stroke-width="4"/>
+<path d="M12 116q40 -6 80 0t80 0" stroke="#8fd1ac" stroke-width="5"/></g></svg>
+        <b>March</b><span>The first drawing</span>
+      </div>
+      <div class="tile" style="--r:1deg">
+        <svg viewBox="0 0 120 100" aria-hidden="true"><rect width="120" height="100" rx="8" fill="#dcecfb"/><rect x="14" y="12" width="92" height="76" fill="#fff"/><g transform="translate(18 16) scale(0.47)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="150" cy="38" r="16" fill="#ffe7a3" stroke="#f2c35c" stroke-width="4"/>
+<path d="M30 70l36-30 36 30" stroke="#e27f90" stroke-width="5"/>
+<path d="M38 68v40h56V68" stroke="#7f93d9" stroke-width="5"/>
+<path d="M58 108V88h14v20" stroke="#8fd1ac" stroke-width="4"/>
+<circle cx="124" cy="80" r="7" stroke="#8f74d6" stroke-width="4"/><path d="M124 87v16M114 94h20M124 103l-7 9M124 103l7 9" stroke="#8f74d6" stroke-width="4"/>
+<circle cx="148" cy="88" r="5" stroke="#e27f90" stroke-width="4"/><path d="M148 93v11M141 98h14M148 104l-5 7M148 104l5 7" stroke="#e27f90" stroke-width="4"/>
+<path d="M12 116q40 -6 80 0t80 0" stroke="#8fd1ac" stroke-width="5"/></g></svg>
+        <b>June</b><span>A new chapter</span>
+      </div>
+      <div class="tile" style="--r:-0.5deg">
+        <svg viewBox="0 0 120 100" aria-hidden="true"><rect width="120" height="100" rx="8" fill="#d9f2e6"/><rect x="14" y="12" width="92" height="76" fill="#fff"/><g transform="translate(18 16) scale(0.47)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="150" cy="38" r="16" fill="#ffe7a3" stroke="#f2c35c" stroke-width="4"/>
+<path d="M30 70l36-30 36 30" stroke="#e27f90" stroke-width="5"/>
+<path d="M38 68v40h56V68" stroke="#7f93d9" stroke-width="5"/>
+<path d="M58 108V88h14v20" stroke="#8fd1ac" stroke-width="4"/>
+<circle cx="124" cy="80" r="7" stroke="#8f74d6" stroke-width="4"/><path d="M124 87v16M114 94h20M124 103l-7 9M124 103l7 9" stroke="#8f74d6" stroke-width="4"/>
+<circle cx="148" cy="88" r="5" stroke="#e27f90" stroke-width="4"/><path d="M148 93v11M141 98h14M148 104l-5 7M148 104l5 7" stroke="#e27f90" stroke-width="4"/>
+<path d="M12 116q40 -6 80 0t80 0" stroke="#8fd1ac" stroke-width="5"/></g></svg>
+        <b>December</b><span>The year's book</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="gp band" id="grandparents">
+  <div class="in">
+    <svg viewBox="0 0 520 340" role="img" aria-label="A printed linen hardcover titled A Year in Stories, with a child's framed drawing on the cover and a ribbon bookmark">
+      <ellipse cx="260" cy="318" rx="190" ry="14" fill="#ecdde3"/>
+      <rect x="110" y="40" width="300" height="270" rx="8" fill="#c7d3f2"/>
+      <rect x="110" y="40" width="22" height="270" rx="6" fill="#b3c1e8"/>
+      <rect x="170" y="70" width="200" height="160" fill="#fff"/>
+      <rect x="180" y="80" width="180" height="140" fill="#fdf7ee"/>
+      <g transform="translate(184 84) scale(0.98)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="150" cy="38" r="16" fill="#ffe7a3" stroke="#f2c35c" stroke-width="4"/>
+<path d="M30 70l36-30 36 30" stroke="#e27f90" stroke-width="5"/>
+<path d="M38 68v40h56V68" stroke="#7f93d9" stroke-width="5"/>
+<path d="M58 108V88h14v20" stroke="#8fd1ac" stroke-width="4"/>
+<circle cx="124" cy="80" r="7" stroke="#8f74d6" stroke-width="4"/><path d="M124 87v16M114 94h20M124 103l-7 9M124 103l7 9" stroke="#8f74d6" stroke-width="4"/>
+<circle cx="148" cy="88" r="5" stroke="#e27f90" stroke-width="4"/><path d="M148 93v11M141 98h14M148 104l-5 7M148 104l5 7" stroke="#e27f90" stroke-width="4"/>
+<path d="M12 116q40 -6 80 0t80 0" stroke="#8fd1ac" stroke-width="5"/></g>
+      <text x="270" y="270" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-weight="600" font-size="24" fill="#2e2a3d">A Year in Stories</text>
+      <text x="270" y="292" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="13" fill="#4d5677">2026</text>
+      <path d="M392 40v300l-8 -10-8 10V40" fill="#f29aa8"/>
+    </svg>
+    <div>
+      <h2>Made for grandparents, too</h2>
+      <p>Grandparents rarely get to see the drawings in person. Share them privately with the family, and let them give something they can hold.</p>
+      <ul>
+        <li><b>Printed hardcover books</b> of a grandchild's own stories, shipped to their door.</li>
+        <li><b>Gift cards and gift Family Passes</b> for birthdays and the holidays.</li>
+        <li><b>Stories in the family's languages</b>, so relatives abroad can read along.</li>
+        <li><b>A "Year in Stories" book</b> each December: the year's best art and stories in one keepsake.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="plans band" id="plans">
+  <div class="in">
+    <h2>Plans</h2>
+    <p>Start free. Pay only when you want more room or something to hold.</p>
+    <div class="grid4" id="planGrid"></div>
+    <p class="note" style="margin-top:16px">Planned launch prices, including VAT. They may change before we open.</p>
+  </div>
+</section>
+
+<section class="band" id="privacy">
+  <div class="in">
+    <h2>Your child's art stays yours</h2>
+    <div class="promises" id="promiseGrid"></div>
+  </div>
+</section>
+
+<section class="band" id="faq" style="padding-top:0">
+  <div class="in">
+    <h2>Questions</h2>
+    <div id="faqList"></div>
+  </div>
+</section>
+
+<section class="cta band" id="join">
+  <div class="in">
+    <div>
+      <h2>Join the waitlist</h2>
+      <p>We're opening to a small group of families in Europe first. Join now to be among them, and to help shape what we build.</p>
+    </div>
+    <form id="joinForm" data-form="join" novalidate>
+      <input class="hp" type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <div class="row">
+        <div><label class="vh" for="joinName">First name</label><input id="joinName" type="text" placeholder="First name" autocomplete="given-name"></div>
+        <div><label class="vh" for="joinEmail">Email address</label><input id="joinEmail" type="email" placeholder="Email address" autocomplete="email" required></div>
+      </div>
+      <div class="row">
+        <div><label class="vh" for="joinRole">I am a</label>
+          <select id="joinRole">
+            <option value="">I am a…</option>
+            <option>Parent</option>
+            <option>Grandparent</option>
+            <option>Other relative or friend</option>
+            <option>Teacher or carer</option>
+          </select></div>
+        <div><label class="vh" for="joinCountry">Country</label>
+          <select id="joinCountry">
+            <option value="">Country…</option>
+            <option>Netherlands</option><option>Belgium</option><option>Germany</option><option>France</option><option>United Kingdom</option><option>Ireland</option><option>Spain</option><option>Italy</option><option>Other in Europe</option><option>Outside Europe</option>
+          </select></div>
+      </div>
+      <fieldset>
+        <legend>What would you use most?</legend>
+        <label class="check"><input type="checkbox" id="wantWhatsapp"> WhatsApp</label>
+        <label class="check"><input type="checkbox" id="wantBooks"> Printed books</label>
+        <label class="check"><input type="checkbox" id="wantGifts"> Gifts for family</label>
+      </fieldset>
+      <button class="btn" type="submit">Join the waitlist</button>
+      <p class="note">We'll only use your details to tell you about Crayons on the Wall, and you can ask us to remove them any time. See our <a href="/privacy">privacy notice</a>.</p>
+    </form>
+  </div>
+</section>
+
+<footer class="band" style="padding-block:28px">
+  <div class="in">
+    <a class="logo" href="#top">Crayons on the Wall</a>
+    <span><a href="/privacy">Privacy</a></span>
+    <span>© 2026 Crayons on the Wall</span>
+  </div>
+</footer>
+
+<script>
+{
+  const plans=[
+    {n:'Free',p:'€0',per:'to get started',f:['Up to 20 drawings','Private gallery for each child','Notes and voice recordings','Share privately with family','One free illustrated story']},
+    {n:'Archive',p:'€2.99',per:'a month, or €24.99 a year',f:['Unlimited drawings at full resolution','Voice notes and family sharing','Export everything any time']},
+    {n:'Family Pass',p:'€59.99',per:'a year',hi:true,f:['Everything in Archive','Illustrated stories every month','Characters that stay the same','Narration and family-language editions','A digital "Year in Stories" book']},
+    {n:'Printed book',p:'from €34.99',per:'per hardcover, plus shipping',f:['Your child\'s stories in a real hardcover','Printed and shipped to any address','Lovely as a gift for grandparents']}
+  ];
+  document.getElementById('planGrid').innerHTML=plans.map(x=>`<div class="plan${x.hi?' hi':''}">${x.hi?'<span class="tag">Best for families</span>':''}<h3>${x.n}</h3><div class="price">${x.p}</div><div class="per">${x.per}</div><ul>${x.f.map(i=>`<li>${i}</li>`).join('')}</ul></div>`).join('');
+
+  const promises=[
+    ['Private by default','Only you and the family members you invite can see your child\'s drawings.'],
+    ['Never sold, never used for training','No ads. We never sell children\'s data or use their art to train AI models.'],
+    ['Yours to take with you','Download every original at full resolution whenever you like, or back up to your own cloud.'],
+    ['Clearly labelled','Illustrations made with AI are marked as such, and every story starts from your child\'s own drawing.']
+  ];
+  document.getElementById('promiseGrid').innerHTML=promises.map(([h,t])=>`<div><h3>${h}</h3><p>${t}</p></div>`).join('');
+
+  const faq=[
+    ['Who is it for?','Families with children aged about 3 to 10, and the grandparents and relatives who love their drawings.'],
+    ['Do I need to install an app?','No. You can send drawings on WhatsApp or use the website on any phone or computer. Both lead to the same family account.'],
+    ['What happens after 20 free drawings?','Your first 20 stay free. To keep adding more, move to the Archive plan or the Family Pass, or download what you have.'],
+    ['Where is it available?','We are starting with families in Europe. Join the waitlist wherever you are and we\'ll tell you when we reach you.'],
+    ['When does it open?','We\'re opening to a first small group of waitlist families soon. We\'ll email you when your spot is ready.']
+  ];
+  document.getElementById('faqList').innerHTML=faq.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('');
+
+  const val=(f,id)=>{const e=f.querySelector('#'+id);return e?(e.type==='checkbox'?e.checked:e.value.trim()):''};
+  for(const f of document.querySelectorAll('form')){
+    f.addEventListener('submit',async e=>{
+      e.preventDefault();
+      const em=f.querySelector('input[type=email]');
+      f.querySelector('.err')?.remove();
+      if(!em.value||!em.checkValidity()){em.focus();em.setCustomValidity('Please enter a valid email address');em.reportValidity();em.setCustomValidity('');return;}
+      const btn=f.querySelector('button');btn.disabled=true;btn.textContent='Joining…';
+      const data={email:em.value.trim(),source:f.dataset.form,company:f.querySelector('.hp').value,
+        name:val(f,'joinName'),role:val(f,'joinRole'),country:val(f,'joinCountry'),
+        interests:['wantWhatsapp','wantBooks','wantGifts'].filter(i=>val(f,i)).map(i=>i.slice(4).toLowerCase())};
+      try{
+        const r=await fetch('/api/join',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});
+        if(!r.ok)throw new Error(r.status);
+        const d=document.createElement('div');d.className='done';d.setAttribute('role','status');
+        d.textContent="You're on the list. We'll email you as soon as your spot is ready.";
+        f.replaceWith(d);
+      }catch(_){
+        btn.disabled=false;btn.textContent='Join the waitlist';
+        const p=document.createElement('p');p.className='err';p.setAttribute('role','alert');
+        p.textContent='Sorry, that didn\'t work. Please try again in a moment.';
+        btn.after(p);
+      }
+    });
+  }
+}
+</script>
+</body>
+</html>
