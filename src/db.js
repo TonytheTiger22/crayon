@@ -95,6 +95,10 @@ export const STATEMENTS = [
     target TEXT,
     detail TEXT,
     created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS login_links (
+    token_hash TEXT PRIMARY KEY,
+    email TEXT NOT NULL,
+    expires_at TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS visits_daily (
     day TEXT PRIMARY KEY,
     visitors INTEGER NOT NULL DEFAULT 0,

@@ -16,10 +16,18 @@ const b64 = (s) => {
 // Encodes a header value that may hold non-ASCII text (RFC 2047).
 const header = (s) => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${b64(s)}?=`);
 
+// Plain text, or plain text plus HTML (mail apps show the last part they can display).
+function body(text, html) {
+  const part = (type, s) => [`Content-Type: ${type}; charset=utf-8`, 'Content-Transfer-Encoding: base64', '', wrap(b64(s.replace(/\r?\n/g, '\r\n')))];
+  if (!html) return part('text/plain', text);
+  const b = `cotw-${crypto.randomUUID()}`;
+  return [`Content-Type: multipart/alternative; boundary="${b}"`, '', `--${b}`, ...part('text/plain', text), `--${b}`, ...part('text/html', html), `--${b}--`, ''];
+}
+
 // Splits base64 into 76-character lines, as mail servers expect.
 const wrap = (s) => s.replace(/.{1,76}/g, '$&\r\n');
 
-export async function sendSmtp(env, { from, to, subject, text }, log = null) {
+export async function sendSmtp(env, { from, to, subject, text, html }, log = null) {
   const host = env.SMTP_HOST || 'mail.privateemail.com';
   const port = Number(env.SMTP_PORT || 465);
   const user = env.SMTP_USER || /<(.+)>/.exec(from)?.[1] || from;
@@ -84,10 +92,7 @@ export async function sendSmtp(env, { from, to, subject, text }, log = null) {
       `Date: ${new Date().toUTCString().replace('GMT', '+0000')}`,
       `Message-ID: <${crypto.randomUUID()}@${domain}>`,
       'MIME-Version: 1.0',
-      'Content-Type: text/plain; charset=utf-8',
-      'Content-Transfer-Encoding: base64',
-      '',
-      wrap(b64(text.replace(/\r?\n/g, '\r\n'))),
+      ...body(text, html),
     ].join('\r\n');
     await cmd(`${message}\r\n.`, [250], '(message)');
     await writer.write(enc.encode('QUIT\r\n')).catch(() => {});

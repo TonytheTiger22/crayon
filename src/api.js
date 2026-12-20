@@ -30,6 +30,7 @@ export async function api(request, env, url) {
 
     if (path === '/api/auth/request' && method === 'POST') return await auth.requestCode(request, env);
     if (path === '/api/auth/verify' && method === 'POST') return await auth.verifyCode(request, env);
+    if (path === '/api/auth/link' && method === 'POST') return await auth.verifyLink(request, env);
 
     const ctx = await auth.currentSession(request, env);
     if (!ctx) return error(401, 'Please sign in.');

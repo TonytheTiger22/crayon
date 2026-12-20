@@ -95,6 +95,32 @@ If you didn't ask for this, you can ignore this email.
 Crayons on the Wall
 https://crayonsonthewall.com`;
 
+const loginHtml = (link, code) => `<!doctype html><html><body style="margin:0;background:#fdf8f4;font-family:Helvetica,Arial,sans-serif;color:#2e2a3d">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;background:#ffffff;border-radius:18px;padding:32px">
+<tr><td style="font-size:22px;font-weight:bold;padding-bottom:8px">Your collection is ready</td></tr>
+<tr><td style="font-size:16px;color:#5e5873;padding-bottom:24px">Tap the button to sign in. No password needed.</td></tr>
+<tr><td align="center" style="padding-bottom:24px"><a href="${link}" style="display:inline-block;background:#c94f6d;color:#ffffff;text-decoration:none;font-size:18px;font-weight:bold;padding:16px 32px;border-radius:999px">Open my collection</a></td></tr>
+<tr><td style="font-size:15px;color:#5e5873;padding-bottom:6px">Or type this code:</td></tr>
+<tr><td style="font-size:30px;font-weight:bold;letter-spacing:6px;padding-bottom:24px">${code}</td></tr>
+<tr><td style="font-size:13px;color:#8a8499">Both work for ${CODE_MINUTES} minutes. If you didn't ask for this, you can ignore this email.<br><br>Crayons on the Wall · crayonsonthewall.com</td></tr>
+</table></td></tr></table></body></html>`;
+
+// Signs in with the one-tap link from the sign-in email.
+export async function verifyLink(request, env) {
+  const d = await readJson(request);
+  const token = String((d && d.token) || '');
+  if (!/^[0-9a-f]{64}$/.test(token)) return error(400, 'This sign-in link is not valid. Ask for a new one.');
+  if (!(await ipAllowed(request, env))) return error(429, 'Too many tries. Please wait a minute.');
+  const row = await env.DB.prepare('SELECT email, expires_at FROM login_links WHERE token_hash = ?1')
+    .bind(await sha256(token)).first();
+  if (!row) return error(400, 'This sign-in link was already used or is not valid. Ask for a new one.');
+  await env.DB.prepare('DELETE FROM login_links WHERE email = ?1').bind(row.email).run();
+  if (row.expires_at < now()) return error(400, 'This sign-in link has expired. Ask for a new one.');
+  await env.DB.prepare('DELETE FROM login_codes WHERE email_hash = ?1').bind(await emailHash(env, row.email)).run();
+  return startSession(request, env, row.email);
+}
+
 // Signs the browser in as this email, creating the account on first sign-in.
 async function startSession(request, env, email, extra = {}) {
   let account = await env.DB.prepare('SELECT id FROM accounts WHERE email = ?1').bind(email).first();
@@ -130,10 +156,17 @@ export async function requestCode(request, env) {
 
   const issued = await issueCode(env, { email, purpose: 'login' });
   if (issued.limited) return error(429, 'We sent a few codes already. Please wait 15 minutes, or use the newest code.');
+  // A one-tap sign-in link as well as the code. It works in any browser, once, for the same 10 minutes.
+  // The token sits after "#", so it never reaches server logs; the page posts it to /api/auth/link.
+  const token = newToken();
+  await env.DB.prepare('INSERT INTO login_links (token_hash, email, expires_at) VALUES (?1, ?2, ?3)')
+    .bind(await sha256(token), email, addMinutes(CODE_MINUTES)).run();
+  const link = `${new URL(request.url).origin}/app/#/link/${token}`;
   await sendEmail(env, {
     to: email,
     subject: `${issued.code} is your Crayons on the Wall code`,
-    text: codeEmail(issued.code, 'Here is your sign-in code for Crayons on the Wall.'),
+    text: `Tap to open your collection:\n${link}\n\nOr type this code: ${issued.code}\n\nBoth work for ${CODE_MINUTES} minutes. If you didn't ask for this, you can ignore this email.\n\nCrayons on the Wall\nhttps://crayonsonthewall.com`,
+    html: loginHtml(link, issued.code),
   });
   return json({ ok: true }, 200, { 'set-cookie': cookie(LOGIN_COOKIE, issued.binding, CODE_MINUTES * 60) });
 }
@@ -238,6 +271,7 @@ export async function cleanup(env) {
   const cutoff = new Date(Date.now() - 864e5).toISOString();
   await env.DB.batch([
     env.DB.prepare('DELETE FROM login_codes WHERE expires_at < ?1').bind(cutoff),
+    env.DB.prepare('DELETE FROM login_links WHERE expires_at < ?1').bind(now()),
     env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?1').bind(now()),
     env.DB.prepare('DELETE FROM admin_sessions WHERE expires_at < ?1').bind(now()),
     env.DB.prepare('DELETE FROM admin_attempts WHERE created_at < ?1').bind(cutoff),

@@ -17,7 +17,7 @@ export async function sendEmail(env, opts) {
   }
 }
 
-async function send(env, { to, subject, text }) {
+async function send(env, { to, subject, text, html }) {
   const from = env.MAIL_FROM || 'Crayons on the Wall <hello@crayonsonthewall.com>';
 
   if (env.DEV_LOG_EMAIL === '1') {
@@ -26,7 +26,7 @@ async function send(env, { to, subject, text }) {
   }
 
   if (env.SMTP_PASSWORD) {
-    await sendSmtp(env, { from, to, subject, text });
+    await sendSmtp(env, { from, to, subject, text, html });
     return;
   }
 
@@ -38,7 +38,7 @@ async function send(env, { to, subject, text }) {
         accept: 'application/json',
         'X-Postmark-Server-Token': env.POSTMARK_TOKEN,
       },
-      body: JSON.stringify({ From: from, To: to, Subject: subject, TextBody: text, MessageStream: 'outbound' }),
+      body: JSON.stringify({ From: from, To: to, Subject: subject, TextBody: text, ...(html ? { HtmlBody: html } : {}), MessageStream: 'outbound' }),
     });
     if (!res.ok) throw new Error(`email provider returned ${res.status}`);
     return;
@@ -51,5 +51,6 @@ async function send(env, { to, subject, text }) {
     to,
     subject,
     text,
+    ...(html ? { html } : {}),
   });
 }
