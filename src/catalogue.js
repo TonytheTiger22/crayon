@@ -17,6 +17,8 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const limitFor = (plan) => (plan in PLAN_LIMITS ? PLAN_LIMITS[plan] : PLAN_LIMITS.free);
 const originalKey = (accountId, id) => `${accountId}/${id}/original.jpg`;
 const previewKey = (accountId, id) => `${accountId}/${id}/preview.jpg`;
+// The photo as first uploaded, kept when a picture is cleaned up so it can be restored.
+const rawKey = (accountId, id) => `${accountId}/${id}/raw.jpg`;
 
 const validDate = (v) => {
   if (v == null || v === '') return null;
@@ -180,7 +182,7 @@ async function getDrawing(env, ctx, id) {
 
 export async function showDrawing(env, ctx, id) {
   const d = await getDrawing(env, ctx, id);
-  return d ? json(d) : error(404, 'Drawing not found.');
+  return d ? json({ ...d, has_raw: await hasRaw(env, ctx, id) }) : error(404, 'Drawing not found.');
 }
 
 async function folderBelongs(env, ctx, folderId) {
@@ -277,8 +279,77 @@ export async function updateDrawing(request, env, ctx, id) {
 export async function deleteDrawing(env, ctx, id) {
   const r = await env.DB.prepare('DELETE FROM drawings WHERE id = ?1 AND account_id = ?2').bind(id, ctx.account.id).run();
   if (!r.meta.changes) return error(404, 'Drawing not found.');
-  await env.DRAWINGS.delete([originalKey(ctx.account.id, id), previewKey(ctx.account.id, id)]);
+  await env.DRAWINGS.delete([originalKey(ctx.account.id, id), previewKey(ctx.account.id, id), rawKey(ctx.account.id, id)]);
   return json({ ok: true });
+}
+
+// Replaces a drawing's picture with a cleaned-up version made in the browser.
+// The first time, the uploaded photo is kept so "Restore original" can bring it back.
+export async function replaceImage(request, env, ctx, id) {
+  const d = await getDrawing(env, ctx, id);
+  if (!d) return error(404, 'Drawing not found.');
+  let form;
+  try { form = await request.formData(); } catch { return error(400, 'Could not read the upload.'); }
+  const original = form.get('original');
+  const preview = form.get('preview');
+  if (!(original instanceof File) || !(preview instanceof File)) return error(400, 'Missing picture.');
+  if (original.size > MAX_ORIGINAL || preview.size > MAX_PREVIEW) return error(413, 'That picture is too large (20 MB at most).');
+  let orig, prev;
+  try {
+    orig = stripJpeg(new Uint8Array(await original.arrayBuffer()));
+    prev = stripJpeg(new Uint8Array(await preview.arrayBuffer()));
+  } catch {
+    return error(415, 'That file is not a picture we can read.');
+  }
+  if (orig.width > 12000 || orig.height > 12000) return error(413, 'That picture is too large.');
+
+  const acc = ctx.account.id;
+  if (!(await env.DRAWINGS.head(rawKey(acc, id)))) {
+    const current = await env.DRAWINGS.get(originalKey(acc, id));
+    if (current) await env.DRAWINGS.put(rawKey(acc, id), await current.arrayBuffer(), { httpMetadata: { contentType: 'image/jpeg' } });
+  }
+  return storeImage(env, ctx, id, orig, prev);
+}
+
+async function storeImage(env, ctx, id, orig, prev) {
+  const acc = ctx.account.id;
+  const meta = { httpMetadata: { contentType: 'image/jpeg' } };
+  await Promise.all([
+    env.DRAWINGS.put(originalKey(acc, id), orig.bytes, meta),
+    env.DRAWINGS.put(previewKey(acc, id), prev.bytes, meta),
+  ]);
+  await env.DB.prepare(
+    'UPDATE drawings SET width = ?1, height = ?2, bytes = ?3, preview_bytes = ?4, sha256 = ?5 WHERE id = ?6 AND account_id = ?7'
+  ).bind(orig.width, orig.height, orig.bytes.length, prev.bytes.length, await sha256(orig.bytes), id, acc).run();
+  return json(await getDrawing(env, ctx, id));
+}
+
+// Brings back the photo as first uploaded. The browser sends a fresh preview made from it.
+export async function restoreImage(request, env, ctx, id) {
+  const d = await getDrawing(env, ctx, id);
+  if (!d) return error(404, 'Drawing not found.');
+  const acc = ctx.account.id;
+  const raw = await env.DRAWINGS.get(rawKey(acc, id));
+  if (!raw) return error(404, 'There is no earlier version of this picture.');
+  let form;
+  try { form = await request.formData(); } catch { return error(400, 'Could not read the upload.'); }
+  const preview = form.get('preview');
+  if (!(preview instanceof File) || preview.size > MAX_PREVIEW) return error(400, 'Missing preview.');
+  let orig, prev;
+  try {
+    orig = stripJpeg(new Uint8Array(await raw.arrayBuffer()));
+    prev = stripJpeg(new Uint8Array(await preview.arrayBuffer()));
+  } catch {
+    return error(415, 'That file is not a picture we can read.');
+  }
+  const res = await storeImage(env, ctx, id, orig, prev);
+  await env.DRAWINGS.delete(rawKey(acc, id));
+  return res;
+}
+
+// Whether a cleaned-up drawing still has its first upload kept.
+export async function hasRaw(env, ctx, id) {
+  return !!(await env.DRAWINGS.head(rawKey(ctx.account.id, id)));
 }
 
 const fileName = (s) => String(s || 'Untitled').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Untitled';
@@ -286,13 +357,15 @@ const fileName = (s) => String(s || 'Untitled').replace(/[\\/:*?"<>|\u0000-\u001
 export async function serveImage(url, env, ctx, id, size) {
   const d = await getDrawing(env, ctx, id);
   if (!d) return error(404, 'Drawing not found.');
-  const key = size === 'original' ? originalKey(ctx.account.id, id) : previewKey(ctx.account.id, id);
+  const key = size === 'original' ? originalKey(ctx.account.id, id)
+    : size === 'raw' ? rawKey(ctx.account.id, id) : previewKey(ctx.account.id, id);
   const obj = await env.DRAWINGS.get(key);
   if (!obj) return error(404, 'Picture not found.');
   const headers = new Headers({
     'content-type': 'image/jpeg',
-    // Private: never stored by shared caches. The browser may reuse it for an hour.
-    'cache-control': 'private, max-age=3600',
+    // Private: never stored by shared caches. Revalidated each time, so a cleaned-up picture shows at once.
+    'cache-control': 'private, no-cache',
+    etag: obj.httpEtag,
     'x-content-type-options': 'nosniff',
   });
   if (url.searchParams.get('download') === '1') {

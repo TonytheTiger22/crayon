@@ -65,7 +65,9 @@ export async function api(request, env, url) {
       if (method === 'PATCH') return await cat.updateDrawing(request, env, ctx, m[1]);
       if (method === 'DELETE') return await cat.deleteDrawing(env, ctx, m[1]);
     }
-    if ((m = path.match(`^/api/drawings/${ID}/(preview|original)$`)) && method === 'GET') {
+    if ((m = path.match(`^/api/drawings/${ID}/image$`)) && method === 'PUT') return await cat.replaceImage(request, env, ctx, m[1]);
+    if ((m = path.match(`^/api/drawings/${ID}/restore$`)) && method === 'POST') return await cat.restoreImage(request, env, ctx, m[1]);
+    if ((m = path.match(`^/api/drawings/${ID}/(preview|original|raw)$`)) && method === 'GET') {
       return await cat.serveImage(url, env, ctx, m[1], m[2]);
     }
 
