@@ -1,14 +1,18 @@
-// Cloudflare Pages Function: POST /api/join
-// Saves a waitlist sign-up into the D1 database bound as WAITLIST.
+// Cloudflare Worker: serves the static site from ./public and handles
+// POST /api/join, which saves a waitlist sign-up to the D1 database bound as WAITLIST.
 
 const ROLES = ['Parent', 'Grandparent', 'Other relative or friend', 'Teacher or carer'];
 const INTERESTS = ['whatsapp', 'books', 'gifts'];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
+const SCHEMA = `CREATE TABLE IF NOT EXISTS signups (
+  email TEXT PRIMARY KEY, name TEXT, role TEXT, country TEXT,
+  interests TEXT, source TEXT, created_at TEXT NOT NULL)`;
+
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
-export async function onRequestPost({ request, env }) {
+async function join(request, env) {
   let d;
   try { d = await request.json(); } catch { return json({ error: 'bad request' }, 400); }
 
@@ -24,6 +28,8 @@ export async function onRequestPost({ request, env }) {
   const interests = Array.isArray(d.interests) ? d.interests.filter(i => INTERESTS.includes(i)).join(',') : '';
   const source = d.source === 'join' ? 'join' : 'hero';
 
+  // Creates the table on first use, so no manual database setup is needed.
+  await env.WAITLIST.prepare(SCHEMA).run();
   // A repeat sign-up adds any new details but keeps the first sign-up time.
   await env.WAITLIST.prepare(
     `INSERT INTO signups (email, name, role, country, interests, source, created_at)
@@ -38,4 +44,13 @@ export async function onRequestPost({ request, env }) {
   return json({ ok: true });
 }
 
-export const onRequest = () => json({ error: 'method not allowed' }, 405);
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === '/api/join') {
+      if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
+      return join(request, env);
+    }
+    return env.ASSETS.fetch(request);
+  },
+};

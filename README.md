@@ -1,15 +1,14 @@
 # crayonsonthewall.com
 
-Static landing page for Crayons on the Wall, hosted on Cloudflare Pages, with a waitlist saved to a Cloudflare D1 database.
+Landing page and waitlist for Crayons on the Wall, deployed as a Cloudflare Worker with static assets.
 
-- `index.html` – the landing page
-- `privacy.html` – privacy notice (served at /privacy)
-- `functions/api/join.js` – POST /api/join, saves a sign-up to D1 (binding name `WAITLIST`)
-- `schema.sql` – creates the `signups` table
-- `fonts/` – self-hosted Fraunces and DM Sans (no calls to Google)
+- `public/` – the site: `index.html`, `privacy.html` (served at /privacy), favicon, self-hosted fonts
+- `src/worker.js` – serves `public/` and handles `POST /api/join`, saving sign-ups to D1
+- `wrangler.jsonc` – Worker config; the D1 database `crayons-waitlist` (binding `WAITLIST`) is created on first deploy
+- `schema.sql` – the `signups` table (the worker also creates it on first sign-up)
 
-No build step: Cloudflare Pages build command is empty, output directory is `/`.
+Cloudflare build settings: build command empty, deploy command `npx wrangler deploy`.
 
-## Export sign-ups
+## See sign-ups
 Cloudflare dashboard → Storage & databases → D1 → crayons-waitlist → Console:
 `SELECT * FROM signups ORDER BY created_at;`
