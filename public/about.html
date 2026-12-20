@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About us · Crayons on the Wall</title>
+<meta name="description" content="Why we started Crayons on the Wall: so no drawing ends up in the bin.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/fonts/landing.css">
+<link rel="stylesheet" href="/site.css">
+<style>
+.hero{padding-top:clamp(56px,8vw,110px)}
+.hero h1{max-width:12em}
+.trio{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:16px;margin-top:clamp(48px,6vw,80px);align-items:end}
+.trio figure{margin:0;border-radius:18px;overflow:hidden;background:var(--sand)}
+.trio img{width:100%;height:auto;display:block}
+.trio figure:nth-child(2){transform:translateY(-28px)}
+.story{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(32px,6vw,96px);margin-top:clamp(72px,9vw,120px)}
+.story p{font-size:19px;color:#3d4547}
+.vals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:clamp(64px,8vw,104px)}
+.val{border-radius:22px;padding:28px;background:var(--c)}
+.val h3{font-size:20px;letter-spacing:-.01em;margin-bottom:10px}
+.val p{margin:0;color:#3d4547;font-size:16px}
+.cta{text-align:center;margin-top:clamp(72px,9vw,120px)}
+.cta p{color:var(--mute);margin:14px 0 26px}
+@media(max-width:820px){.story,.vals{grid-template-columns:minmax(0,1fr)}.trio{grid-template-columns:1fr 1fr}.trio figure:nth-child(3){display:none}.trio figure:nth-child(2){transform:none}}
+</style>
+</head>
+<body>
+<nav><div class="wrap"><a class="brand" href="/"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#c94f6d"/><path d="M27.2 13.4a10 10 0 1 0 0 13.2" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round"/></svg>Crayons on the Wall</a><div class="links"><a class="t" href="/about">About</a><a class="t" href="/#how">How it works</a><a href="/app/">Log in</a><a class="btn sm" href="/app/">Start free</a></div></div></nav>
+<main class="wrap">
+<header class="hero">
+  <h1>Every parent knows the guilty bin moment.</h1>
+  <p class="lede">The fridge is full. The drawer won't close. And somewhere under the recycling is a crayon rainbow someone made just for you.</p>
+</header>
+<div class="trio" aria-label="Drawings kept with Crayons on the Wall">
+  <figure><img src="/img/nativity.jpg" width="1000" height="672" alt="A child's crayon colouring of the nativity, with an angel, the manger and two sheep"></figure>
+  <figure><img src="/img/squares.jpg" width="592" height="900" alt="A child's crayon drawing of a grid of brightly coloured squares"></figure>
+  <figure><img src="/img/scales.jpg" width="642" height="900" alt="A child's drawing of fish scales with colourful crayon patches"></figure>
+</div>
+<section class="story">
+  <h2>Why we started</h2>
+  <div>
+    <p>Kids make a lot of art. A drawing a day, sometimes ten. Each one matters for about an afternoon, and then it joins the pile.</p>
+    <p>So parents do the quiet midnight sort: keep the good ones, sneak the rest into the bin, and hope nobody finds a purple dinosaur poking out of the recycling. Then years later you wish you'd kept the lot.</p>
+    <p>We built Crayons on the Wall so you don't have to choose. Snap it, and it's kept for good: sorted by age, safe, and shared only with the people who'd love it as much as you do. The paper can go. The memory stays.</p>
+  </div>
+</section>
+<section class="vals">
+  <div class="val" style="--c:var(--aqua)"><h3>Private by default</h3><p>Your collection is yours. No ads, no selling data, and we never use your children's drawings to train AI.</p></div>
+  <div class="val" style="--c:var(--blush)"><h3>Made for busy parents</h3><p>A photo takes seconds. We do the straightening, sorting and keeping.</p></div>
+  <div class="val" style="--c:var(--sand)"><h3>Yours to take with you</h3><p>Download everything, any time. If you ever leave, your drawings leave with you.</p></div>
+</section>
+<section class="cta">
+  <h2>Rescue the next masterpiece</h2>
+  <p>Free to start. No card needed.</p>
+  <a class="btn" href="/app/">Start free</a>
+</section>
+</main>
+<footer><div class="wrap"><span class="brand">Crayons on the Wall</span><a href="/about">About</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="mailto:hello@crayonsonthewall.com">hello@crayonsonthewall.com</a><span>© 2026</span></div></footer>
+</body>
+</html>
