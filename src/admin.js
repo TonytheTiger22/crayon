@@ -1,7 +1,7 @@
 // Admin API for the owner, at /api/admin/*, used by the page at /admin/.
 //
 // Two ways to sign in: a one-time code emailed to the owner's address (the ADMIN_EMAIL
-// secret), or the ADMIN_PASSWORD secret (12+ characters). With neither set, admin is off.
+// secret), or the ADMIN_PASSWORD secret. With neither set, admin is off.
 // Wrong passwords are limited to 5 per IP per 15 minutes. An admin session lasts 12 hours.
 //
 // Privacy: admin sees accounts, counts and storage, never the drawings or their names,
@@ -24,7 +24,7 @@ const MAX_FAILS = 5;
 const adminCookie = (value, maxAge) =>
   `${ADMIN_COOKIE}=${value}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${maxAge}`;
 
-const passwordOn = (env) => typeof env.ADMIN_PASSWORD === 'string' && env.ADMIN_PASSWORD.length >= 12;
+const passwordOn = (env) => typeof env.ADMIN_PASSWORD === 'string' && env.ADMIN_PASSWORD.length > 0;
 const adminEmail = (env) => (EMAIL_RE.test(normEmail(env.ADMIN_EMAIL)) ? normEmail(env.ADMIN_EMAIL) : null);
 const enabled = (env) => passwordOn(env) || !!adminEmail(env);
 // Key for hashing IPs of failed logins; AUTH_SECRET is always set where sign-in works.
@@ -310,10 +310,7 @@ async function openOwnArchive(request, env) {
 export async function adminApi(request, env, url, path) {
   const method = request.method;
   if (!enabled(env)) {
-    const tooShort = typeof env.ADMIN_PASSWORD === 'string' && env.ADMIN_PASSWORD.length > 0;
-    return error(503, tooShort
-      ? `ADMIN_PASSWORD is set but has only ${env.ADMIN_PASSWORD.length} characters. It needs at least 12. Change it on the Worker, or set the ADMIN_EMAIL secret to sign in with an emailed code.`
-      : "The Worker can't see an ADMIN_PASSWORD or ADMIN_EMAIL secret. Add one under the Worker's Settings, Variables and Secrets, with the type Secret (a plain variable is removed by the next deploy).");
+    return error(503, "The Worker can't see an ADMIN_PASSWORD or ADMIN_EMAIL secret. Add one under the Worker's Settings, Variables and Secrets, with the type Secret (a plain variable is removed by the next deploy).");
   }
 
   if (path === '/api/admin/methods' && method === 'GET') return json({ code: !!adminEmail(env), password: passwordOn(env) });
