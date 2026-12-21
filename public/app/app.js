@@ -460,11 +460,16 @@ async function showDrawing(id) {
 
 // ---------- adding drawings ----------
 
-const MAX_EDGE = 6000, PREVIEW_EDGE = 900;
+// Originals are capped at 10 megapixels (free plan, for now): bigger photos are scaled down
+// on the device, keeping their shape, instead of being turned away.
+const MAX_EDGE = 6000, MAX_PIXELS = 10e6, PREVIEW_EDGE = 900;
 
-function toJpeg(bitmap, maxEdge, quality) {
-  const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
-  const w = Math.round(bitmap.width * scale), hgt = Math.round(bitmap.height * scale);
+const fitScale = (w, h, maxEdge, maxPixels = Infinity) =>
+  Math.min(1, maxEdge / Math.max(w, h), Math.sqrt(maxPixels / (w * h)));
+
+function toJpeg(bitmap, maxEdge, quality, maxPixels) {
+  const scale = fitScale(bitmap.width, bitmap.height, maxEdge, maxPixels);
+  const w = Math.max(1, Math.floor(bitmap.width * scale)), hgt = Math.max(1, Math.floor(bitmap.height * scale));
   const canvas = document.createElement('canvas');
   canvas.width = w; canvas.height = hgt;
   const g = canvas.getContext('2d');
@@ -479,7 +484,7 @@ async function prepare(file) {
   let bitmap;
   try { bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
   catch { throw new Error('This browser cannot read that picture. Try a JPEG or PNG.'); }
-  const [original, small] = await Promise.all([toJpeg(bitmap, MAX_EDGE, 0.92), toJpeg(bitmap, PREVIEW_EDGE, 0.82)]);
+  const [original, small] = await Promise.all([toJpeg(bitmap, MAX_EDGE, 0.92, MAX_PIXELS), toJpeg(bitmap, PREVIEW_EDGE, 0.82)]);
   bitmap.close && bitmap.close();
   return { original, small };
 }
@@ -723,12 +728,12 @@ async function showCleanup(id) {
   save.addEventListener('click', async () => {
     save.disabled = true; save.textContent = 'Saving…'; err.textContent = '';
     try {
-      const scale = Math.min(1, MAX_EDGE / Math.max(full.width, full.height));
+      const scale = fitScale(full.width, full.height, MAX_EDGE, MAX_PIXELS);
       const c = compose(full, opt, scale);
       const g = c.getContext('2d');
       g.putImageData(adjust(g.getImageData(0, 0, c.width, c.height), stats, opt), 0, 0);
       const form = new FormData();
-      form.append('original', await toJpeg(c, MAX_EDGE, 0.92), 'original.jpg');
+      form.append('original', await toJpeg(c, MAX_EDGE, 0.92, MAX_PIXELS), 'original.jpg');
       form.append('preview', await toJpeg(c, PREVIEW_EDGE, 0.82), 'preview.jpg');
       await api(`/api/drawings/${id}/image`, { method: 'PUT', form });
       toast('Photo cleaned up.');
