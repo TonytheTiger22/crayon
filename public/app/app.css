@@ -15,7 +15,7 @@ main:focus,main:focus-visible{outline:none}
 
 .top{position:sticky;top:0;z-index:5;background:rgba(251,248,255,.88);backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line);padding:10px max(4vw,14px);display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .logo{font-size:20px;font-weight:600;text-decoration:none;display:flex;align-items:center;gap:8px}
-.logo svg{width:34px;height:34px}
+.logo svg{width:30px;height:30px}
 .top nav{margin-left:auto;display:flex;align-items:center;gap:16px}
 .navlink{font-weight:600;text-decoration:none}
 .navlink:hover{color:var(--blue)}
