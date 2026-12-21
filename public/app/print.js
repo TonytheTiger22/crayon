@@ -185,8 +185,8 @@ function bookPages(drawings, o) {
   const back = { w: pw, h: ph, items: [{ kind: 'text', box: { x: m, y: ph - m - 12, w: area.w, h: 10 },
     lines: [{ text: 'Made with Crayons on the Wall', font: 'sans', weight: 400, size: 8, color: SOFT }] }] };
   const blank = () => ({ w: pw, h: ph, items: [] });
-  // Booklets fold from sheets of 4 pages: any spare pages go blank at the end, before the back cover.
-  const pad = (4 - ((pages.length + 1) % 4)) % 4;
+  // Booklets need an even number of pages: if it's odd, one blank goes before the back cover.
+  const pad = (pages.length + 1) % 2;
   for (let i = 0; i < pad; i++) pages.push(blank());
   pages.push(back);
   return pages;
@@ -221,7 +221,10 @@ function messageBlock(message, box, scale, lettering) {
 }
 
 // Puts booklet pages two to a sheet side, in the order that folds into a book.
-function impose(pages) {
+function impose(book) {
+  // A folded sheet has 4 sides: when the count isn't a multiple of 4, the sides just before the back cover print empty.
+  const pages = [...book];
+  while (pages.length % 4) pages.splice(pages.length - 1, 0, { w: book[0].w, h: book[0].h, items: [] });
   const n = pages.length, pw = pages[0].w, ph = pages[0].h;
   const spread = (l, r) => ({ w: pw * 2, h: ph, items: [
     { kind: 'group', clip: { x: 0, y: 0, w: pw, h: ph }, dx: 0, dy: 0, items: l.items },
@@ -653,7 +656,7 @@ async function showBook(params) {
       g.map((i) => h('figure', null, pageCanvas(pages[i], k, images), h('figcaption', null, i === 0 ? 'Cover' : booklet && i === pages.length - 1 ? 'Back' : `Page ${i + 1}`))))) : [h('p', { class: 'empty' }, 'Pick at least one drawing.')]));
     const paper = PAPER[o.paper].label;
     info.textContent = !pages.length ? '' : booklet
-      ? `${pages.length} pages, ${pages.length / 4 === 1 ? 'one sheet' : `${pages.length / 4} sheets`} of ${paper} printed on both sides.${pages.length > 40 ? ' Over about 40 pages a booklet gets hard to fold: try one drawing per page, or two books.' : ''}`
+      ? `${pages.length} pages, ${Math.ceil(pages.length / 4) === 1 ? 'one sheet' : `${Math.ceil(pages.length / 4)} sheets`} of ${paper} printed on both sides.${pages.length > 40 ? ' Over about 40 pages a booklet gets hard to fold: try one drawing per page, or two books.' : ''}`
       : `${pages.length} pages of ${paper}.`;
   };
   const redraw = debounce(draw);
