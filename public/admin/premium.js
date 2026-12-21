@@ -1,5 +1,5 @@
 // Premium · Pattern studio (admin testing only).
-// Turns a drawing into repeat patterns and wallpaper, all in the browser:
+// Turns a drawing into repeat patterns and wallpaper at any print size, all in the browser:
 // - "From the colours": picks the drawing's crayon colours and makes stripes, checks, confetti, patchwork or waves.
 // - "From the drawing": lifts the drawing off the paper and repeats it as a print (grid, half-drop, brick, mirror, scattered).
 // Nothing is uploaded: a drawing picked from this device stays in the browser.
@@ -245,37 +245,6 @@
     for (let yy = oy - th; yy < h; yy += th) for (let xx = ox - tilePx; xx < w; xx += tilePx) x.drawImage(tile, xx, yy, tilePx, th);
   }
 
-  // A simple room: 3 m of wall, a skirting board, floor, sofa and lamp, for a sense of scale.
-  function drawRoom(c, tile, repeatCm) {
-    const x = c.getContext('2d'), W = c.width, H = c.height, pxPerM = W / 3, wallH = H * 0.8;
-    x.save(); x.beginPath(); x.rect(0, 0, W, wallH); x.clip();
-    fillWith(x, tile, pxPerM * repeatCm / 100, W, wallH);
-    const gr = x.createRadialGradient(W * 0.5, wallH * 0.3, W * 0.1, W * 0.5, wallH * 0.5, W * 0.75);
-    gr.addColorStop(0, 'rgba(255,250,240,0.08)'); gr.addColorStop(1, 'rgba(40,30,20,0.28)');
-    x.fillStyle = gr; x.fillRect(0, 0, W, wallH); x.restore();
-    x.fillStyle = '#f4efe6'; x.fillRect(0, wallH - 22, W, 22);
-    x.fillStyle = 'rgba(0,0,0,.12)'; x.fillRect(0, wallH - 22, W, 3);
-    const fl = x.createLinearGradient(0, wallH, 0, H); fl.addColorStop(0, '#b98d63'); fl.addColorStop(1, '#8e6643');
-    x.fillStyle = fl; x.fillRect(0, wallH, W, H - wallH);
-    x.strokeStyle = 'rgba(60,35,15,.18)'; x.lineWidth = 2;
-    for (let k = 1; k < 7; k++) { x.beginPath(); x.moveTo(W * k / 7 - 40, wallH); x.lineTo(W * k / 7 - 160, H); x.stroke(); }
-    // sofa, 2.1 m wide
-    const sw = pxPerM * 2.1, sx = W * 0.5 - sw / 2, base = wallH + 26, sh = pxPerM * 0.82;
-    x.fillStyle = 'rgba(0,0,0,.22)'; x.beginPath(); x.ellipse(W * 0.5, base + 4, sw * 0.55, 18, 0, 0, Math.PI * 2); x.fill();
-    const rr = (X, Y, w, h, rad, col) => { x.fillStyle = col; x.beginPath(); x.roundRect(X, Y, w, h, rad); x.fill(); };
-    rr(sx + 10, base - sh, sw - 20, sh * 0.55, 18, '#5d6b78');
-    rr(sx, base - sh * 0.5, sw, sh * 0.38, 14, '#6c7b89');
-    rr(sx - 14, base - sh * 0.68, 46, sh * 0.6, 16, '#56636f');
-    rr(sx + sw - 32, base - sh * 0.68, 46, sh * 0.6, 16, '#56636f');
-    x.fillStyle = '#3b3027'; x.fillRect(sx + 20, base - sh * 0.12, 10, sh * 0.12); x.fillRect(sx + sw - 30, base - sh * 0.12, 10, sh * 0.12);
-    rr(sx + sw * 0.16, base - sh * 0.86, sw * 0.17, sh * 0.34, 12, '#e8d9b5');
-    // floor lamp
-    const lx = W * 0.88;
-    x.fillStyle = '#2d2a26'; x.fillRect(lx - 3, base - pxPerM * 1.45, 6, pxPerM * 1.45);
-    x.beginPath(); x.ellipse(lx, base, 34, 7, 0, 0, Math.PI * 2); x.fill();
-    x.fillStyle = '#f3e7cf'; x.beginPath(); x.moveTo(lx - 50, base - pxPerM * 1.3); x.lineTo(lx + 50, base - pxPerM * 1.3); x.lineTo(lx + 32, base - pxPerM * 1.62); x.lineTo(lx - 32, base - pxPerM * 1.62); x.closePath(); x.fill();
-  }
-
   function download(c, name) {
     c.toBlob((b) => {
       const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name;
@@ -288,7 +257,7 @@
   function mount(main, h, toast) {
     const st = {
       kind: 'palette', style: 'stripes', density: 0.5, seed: 11, repeatCm: 40,
-      zoom: 1, cx: 50, cy: 50, lift: 30, gap: 25, ink: '', bg: '#fbf8f1', view: 'wall',
+      zoom: 1, cx: 50, cy: 50, lift: 30, gap: 25, ink: '', bg: '#fbf8f1', wCm: 60, hCm: 90, dpi: 300,
       img: null, name: '', paper: [250, 248, 244], palette: [], on: [],
     };
     let tile = null, motifKey = '', motif = null;
@@ -389,11 +358,12 @@
         if (key !== motifKey) { motif = makeMotif(st.img, st.paper, st); motifKey = key; }
         tile = printTile(st.style, motif, st.bg, st.gap, st.seed);
       }
+      // The canvas has the print's own proportions, at a preview resolution.
+      const long = 1400, f = long / Math.max(st.wCm, st.hCm);
+      preview.width = Math.round(st.wCm * f); preview.height = Math.round(st.hCm * f);
       const x = preview.getContext('2d');
-      x.clearRect(0, 0, preview.width, preview.height);
-      if (st.view === 'wall') drawRoom(preview, tile, st.repeatCm);
-      else fillWith(x, tile, preview.width / 3 * st.repeatCm / 100 * 1.6, preview.width, preview.height);
-      status.textContent = `${st.name} · ${(st.kind === 'palette' ? PALETTE_STYLES : PRINT_STYLES).find(([id]) => id === st.style)[1]} · pattern repeats every ${st.repeatCm} cm`;
+      fillWith(x, tile, f * st.repeatCm, preview.width, preview.height);
+      status.textContent = `${st.name} · ${(st.kind === 'palette' ? PALETTE_STYLES : PRINT_STYLES).find(([id]) => id === st.style)[1]} · ${st.wCm} × ${st.hCm} cm · repeats every ${st.repeatCm} cm`;
     }
 
     const kindBtn = (k, label) => {
@@ -404,15 +374,24 @@
     };
     const tabs = [kindBtn('palette', 'From the colours'), kindBtn('print', 'From the drawing')];
 
-    const viewBtn = (v, label) => h('button', {
-      type: 'button', class: 'btn small ghost', onclick: () => { st.view = v; draw(); },
-    }, label);
-
-    const exportA3 = () => {
+    // Custom print size: width × height in cm. Browsers cap a canvas at about 16,000 px a side and
+    // 250 million pixels, so very large prints drop to a lower dpi to fit.
+    const sizeInput = (label, key) => {
+      const inp = h('input', { type: 'number', min: 5, max: 1000, step: 1, value: st[key], 'aria-label': label, class: 'pv-num' });
+      inp.addEventListener('change', () => { const v = Math.round(+inp.value); if (v >= 5 && v <= 1000) { st[key] = v; draw(); } else inp.value = st[key]; });
+      return h('label', { class: 'pv-size' }, h('span', null, label.split(' ')[0]), inp, h('span', { class: 'muted' }, 'cm'));
+    };
+    const dpiSel = h('select', { 'aria-label': 'Print resolution' }, [150, 200, 300].map((d) => h('option', { value: d, selected: d === st.dpi }, `${d} dpi`)));
+    dpiSel.addEventListener('change', () => { st.dpi = +dpiSel.value; });
+    const exportPrint = () => {
       if (!tile) return;
-      const c = canvas(3508, 4961), x = c.getContext('2d'); // A3 at 300 dpi
-      fillWith(x, tile, 3508 * st.repeatCm / 29.7, c.width, c.height);
-      download(c, `${st.name}-${st.style}-A3.png`.toLowerCase().replace(/\s+/g, '-'));
+      let dpi = st.dpi;
+      const px = (d) => [st.wCm / 2.54 * d, st.hCm / 2.54 * d];
+      while (dpi > 30) { const [w, hh] = px(dpi); if (w <= 16000 && hh <= 16000 && w * hh <= 200e6) break; dpi -= 10; }
+      const [w, hh] = px(dpi), c = canvas(w, hh);
+      fillWith(c.getContext('2d'), tile, c.width * st.repeatCm / st.wCm, c.width, c.height);
+      if (dpi < st.dpi) toast(`That size is too big for the browser at ${st.dpi} dpi, so it was made at ${dpi} dpi.`);
+      download(c, `${st.name}-${st.style}-${st.wCm}x${st.hCm}cm.png`.toLowerCase().replace(/\s+/g, '-'));
     };
 
     render(main, h,
@@ -431,12 +410,12 @@
           h('div', { class: 'row', style: 'margin-top:8px' },
             h('button', { type: 'button', class: 'btn small ghost', onclick: () => { st.seed = Math.floor(Math.random() * 1e6); draw(); } }, 'Shuffle'))),
         h('div', { class: 'pv-stage' },
-          h('div', { class: 'row' }, viewBtn('wall', 'On a wall'), viewBtn('swatch', 'Close-up'),
+          h('div', { class: 'row' }, sizeInput('Width (cm)', 'wCm'), sizeInput('Height (cm)', 'hCm'), dpiSel,
             h('span', { style: 'flex:1' }),
             h('button', { type: 'button', class: 'btn small ghost', onclick: () => tile && download(tile, `${st.name}-${st.style}-tile.png`.toLowerCase().replace(/\s+/g, '-')) }, 'Download tile'),
-            h('button', { type: 'button', class: 'btn small', onclick: exportA3 }, 'Download A3 print')),
+            h('button', { type: 'button', class: 'btn small', onclick: exportPrint }, 'Download print')),
           preview, status,
-          h('p', { class: 'muted small-text' }, 'The tile repeats seamlessly, so it can go straight to a wallpaper, fabric or gift-wrap printer. The wall view shows 3 m of wall with a 2.1 m sofa for scale.'))));
+          h('p', { class: 'muted small-text' }, 'The tile repeats seamlessly, so it can go straight to a wallpaper, fabric or gift-wrap printer. The canvas shows the print at the width and height you set, with the pattern at its real size.'))));
     buildControls();
     loadSample('rainbow', 'Rainbow');
   }

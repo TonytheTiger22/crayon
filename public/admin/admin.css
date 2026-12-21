@@ -50,3 +50,7 @@ td select{min-height:36px;width:auto}
 .pv-slider input[type=range]{width:100%;accent-color:var(--red)}
 .pv-stage{display:grid;gap:10px}
 .pv-canvas{width:100%;height:auto;border-radius:14px;border:2px solid var(--line);background:#fff;display:block}
+.pv-size{display:flex;flex-direction:row;align-items:center;gap:6px;font-size:14px;font-weight:600;margin:0;white-space:nowrap}
+.pv-size input.pv-num{width:80px;min-height:38px;padding:4px 8px}
+.pv-stage select{min-height:38px;width:auto}
+.pv-canvas{max-height:75vh;width:auto;max-width:100%;justify-self:center}
