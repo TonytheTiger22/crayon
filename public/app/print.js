@@ -16,7 +16,15 @@ const PAPER = {
 const usPaper = () => /-(US|CA|MX|PH)$/i.test(navigator.language || '');
 const INK = '#2b1a3f', SOFT = '#6b5a80';
 const FONTS = { serif: 'Fraunces, Georgia, serif', sans: '"DM Sans", system-ui, sans-serif',
-  emoji: '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif' };
+  emoji: '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif',
+  festive: '"Mountains of Christmas", Fraunces, Georgia, serif', script: '"Dancing Script", Fraunces, Georgia, serif' };
+// Lettering for titles, greetings and messages. size is relative to the classic serif.
+const LETTERING = {
+  festive: { label: 'Festive', font: 'festive', weight: 700, size: 1.15 },
+  script: { label: 'Script', font: 'script', weight: 700, size: 1.12 },
+  classic: { label: 'Classic', font: 'serif', weight: 600, size: 1 },
+};
+const letter = (key, size, color) => { const l = LETTERING[key] || LETTERING.classic; return { font: l.font, weight: l.weight, size: size * l.size, color }; };
 const THEMES = {
   none: { label: 'None', emoji: [], color: INK },
   xmas: { label: '🎄 Christmas', emoji: ['🎄', '⭐', '🎁', '🎅', '🔔', '❄️'], color: '#b8344f' },
@@ -36,9 +44,9 @@ function fitRect(ar, box, mode) {
 const lineMm = (l) => l.size * 25.4 / 72 * 1.35;
 const textHeight = (lines) => lines.reduce((s, l) => s + lineMm(l), 0);
 
-function captionLines(title, sub, scale) {
+function captionLines(title, sub, scale, lettering = 'classic') {
   return [
-    title && { text: title, font: 'serif', weight: 600, size: 18 * scale, color: INK },
+    title && { text: title, ...letter(lettering, 18 * scale, INK) },
     sub && { text: sub, font: 'sans', weight: 400, size: 10 * scale, color: SOFT },
   ].filter(Boolean);
 }
@@ -60,8 +68,8 @@ function posterPage(d, o) {
   if (o.orient === 'landscape' || (o.orient === 'auto' && d.ar > 1.05)) [w, hh] = [hh, w];
   const scale = Math.min(w, hh) / 210;
   const theme = THEMES[o.theme] || THEMES.none;
-  const lines = o.caption ? captionLines(o.title.trim(), o.sub.trim(), scale) : [];
-  const head = (o.heading || '').trim() ? [{ text: o.heading.trim(), font: 'serif', weight: 600, size: 30 * scale, color: theme.color }] : [];
+  const lines = o.caption ? captionLines(o.title.trim(), o.sub.trim(), scale, o.lettering) : [];
+  const head = (o.heading || '').trim() ? [{ text: o.heading.trim(), ...letter(o.lettering, 30 * scale, theme.color) }] : [];
   const headH = head.length ? textHeight(head) : 0;
   let items;
   if (o.fit === 'cover') {
@@ -138,21 +146,33 @@ function bookPages(drawings, o) {
 
   // Cover: title, the cover drawing the parent picked (any drawing, even one not inside), subtitle.
   const cover = o.coverDrawing || drawings[0];
-  const title = [{ text: o.title.trim() || 'Our drawings', font: 'serif', weight: 600, size: 32 * scale, color: INK }];
+  const theme = THEMES[o.theme] || THEMES.none;
+  const cm = theme.emoji.length ? m + 9 * scale : m; // room for the decorations round the cover
+  const title = [{ text: o.title.trim() || 'Our drawings', ...letter(o.lettering, 32 * scale, theme.emoji.length ? theme.color : INK) }];
   const titleH = textHeight(title) + 4;
-  const items = [{ kind: 'text', box: { x: m, y: m + 6 * scale, w: area.w, h: titleH }, lines: title }];
-  const below = { x: m + 6, y: m + 6 * scale + titleH + 8 * scale, w: area.w - 12, h: 0 };
-  below.h = ph - m - below.y;
-  if (cover) items.push(...pictureBlock(cover, below, o.sub.trim() ? [{ text: o.sub.trim(), font: 'sans', weight: 500, size: 13 * scale, color: SOFT }] : [], 7 * scale));
+  const items = [{ kind: 'text', box: { x: cm, y: cm + 6 * scale, w: pw - 2 * cm, h: titleH }, lines: title }];
+  const below = { x: cm + 6, y: cm + 6 * scale + titleH + 8 * scale, w: pw - 2 * cm - 12, h: 0 };
+  below.h = ph - cm - below.y;
+  if (cover) {
+    const block = pictureBlock(cover, below, o.sub.trim() ? [{ text: o.sub.trim(), font: 'sans', weight: 500, size: 13 * scale, color: SOFT }] : [], 7 * scale);
+    // Pull a wide picture up under the title, then centre title and picture together on the page.
+    const lift = block[0].box.y - below.y;
+    const last = block[block.length - 1].box;
+    const shift = (ph - (last.y + last.h - lift) - items[0].box.y) / 2;
+    for (const it of block) it.box = { ...it.box, y: it.box.y - lift + shift };
+    items[0].box = { ...items[0].box, y: items[0].box.y + shift };
+    items.push(...block);
+  }
+  items.push(...decorations(pw, ph, theme, scale * 0.85));
   pages.push({ w: pw, h: ph, items });
 
   // Page 2: a message for the person receiving the book.
   const message = (o.message || '').trim();
-  if (message) pages.push({ w: pw, h: ph, items: [messageBlock(message, { x: m + 8, y: m, w: area.w - 16, h: area.h * 0.8 }, scale)] });
+  if (message) pages.push({ w: pw, h: ph, items: [messageBlock(message, { x: m + 8, y: m, w: area.w - 16, h: area.h * 0.8 }, scale, o.lettering)] });
 
   for (const d of drawings) {
     const sub = [d.drawn_on ? fmtDate(d.drawn_on) : '', d.event_name].filter(Boolean).join(' · ');
-    pages.push({ w: pw, h: ph, items: pictureBlock(d, area, o.captions ? captionLines(d.name, sub, scale) : [], 5 * scale) });
+    pages.push({ w: pw, h: ph, items: pictureBlock(d, area, o.captions ? captionLines(d.name, sub, scale, o.lettering) : [], 5 * scale) });
   }
   if (!booklet) return pages;
 
@@ -185,10 +205,10 @@ function wrapText(text, line, maxMm) {
   return out.map((t) => ({ ...line, text: t || ' ' }));
 }
 
-function messageBlock(message, box, scale) {
+function messageBlock(message, box, scale, lettering) {
   let size = 16 * scale, lines;
   do {
-    lines = wrapText(message, { font: 'serif', weight: 500, size, color: INK }, box.w);
+    lines = wrapText(message, lettering && lettering !== 'classic' ? letter(lettering, size, INK) : { font: 'serif', weight: 500, size, color: INK }, box.w);
     size *= 0.92;
   } while (textHeight(lines) > box.h && size > 6);
   const hh = textHeight(lines);
@@ -292,7 +312,7 @@ async function loadPreviews(drawings) {
   return images;
 }
 
-const fontsReady = () => Promise.all(['600 20px Fraunces', '400 20px "DM Sans"', '500 20px "DM Sans"']
+const fontsReady = () => Promise.all(['600 20px Fraunces', '500 20px Fraunces', '400 20px "DM Sans"', '500 20px "DM Sans"', '700 20px "Mountains of Christmas"', '700 20px "Dancing Script"']
   .map((f) => document.fonts.load(f).catch(() => null)));
 
 // ---------- PDF ----------
@@ -497,7 +517,7 @@ async function showPoster(id) {
   const images = await loadPreviews([d]);
   const o = {
     size: usPaper() ? 'letter' : 'a4', orient: 'auto', fit: 'contain', caption: false, print: 'single',
-    heading: '', theme: 'none',
+    heading: '', theme: 'none', lettering: 'festive',
     title: d.name, sub: [d.drawn_on ? fmtDate(d.drawn_on) : '', d.event_name].filter(Boolean).join(' · '),
   };
 
@@ -567,6 +587,7 @@ async function showPoster(id) {
         h('label', null, 'Text at the top', h('span', { class: 'hint' }, 'Optional. A greeting or a name.'), headingInput),
         h('ul', { class: 'chips', 'aria-label': 'Quick greetings' }, ['Merry Christmas!', 'Happy Holidays', 'Season’s Greetings', 'Happy New Year'].map((t) =>
           h('li', null, h('button', { type: 'button', class: 'chip', onclick: () => { headingInput.value = t; o.heading = t; redraw(); } }, t)))),
+        choice('Lettering', Object.entries(LETTERING).map(([k, l]) => [k, l.label]), o.lettering, (v) => { o.lettering = v; redraw(); }),
         choice('Decorations', Object.entries(THEMES).map(([k, t]) => [k, t.label]), o.theme, (v) => { o.theme = v; redraw(); }),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', onchange: (e) => { o.caption = e.target.checked; capFields.hidden = !o.caption; redraw(); } }), 'Add a caption underneath'),
         capFields,
@@ -593,7 +614,7 @@ async function showBook(params) {
 
   const picked = new Set(all.map((d) => d.id));
   const o = {
-    paper: usPaper() ? 'letter' : 'a4', format: 'booklet', captions: true, order: 'old',
+    paper: usPaper() ? 'letter' : 'a4', format: 'booklet', captions: true, order: 'old', lettering: 'festive', theme: 'none',
     title: source ? source.name : 'Our drawings', sub: span, cover: null, message: '',
   };
   const chosen = () => all.filter((d) => picked.has(d.id)).sort((a, b) => (key(a) < key(b) ? -1 : 1) * (o.order === 'old' ? 1 : -1));
@@ -671,6 +692,8 @@ async function showBook(params) {
           h('textarea', { rows: 4, maxlength: 600, oninput: (e) => { o.message = e.target.value; redraw(); } })),
         choice('Paper', [['a4', 'A4'], ['letter', 'US Letter']], o.paper, (v) => { o.paper = v; redraw(); }),
         choice('Book style', [['booklet', 'Fold-and-staple booklet'], ['full', 'One drawing per page']], o.format, (v) => { o.format = v; redraw(); }),
+        choice('Lettering', Object.entries(LETTERING).map(([k, l]) => [k, l.label]), o.lettering, (v) => { o.lettering = v; redraw(); }),
+        choice('Cover decorations', Object.entries(THEMES).map(([k, t]) => [k, t.label]), o.theme, (v) => { o.theme = v; redraw(); }),
         choice('Order', [['old', 'Oldest first'], ['new', 'Newest first']], o.order, (v) => { o.order = v; redraw(); }),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: true, onchange: (e) => { o.captions = e.target.checked; redraw(); } }), 'Names and dates under each drawing'),
         download,
