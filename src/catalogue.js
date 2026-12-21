@@ -10,7 +10,8 @@ import { SESSION_COOKIE } from './auth.js';
 // Drawings each plan keeps; null = unlimited. Paid plans are set by hand from the admin page until billing exists.
 export const PLAN_LIMITS = { free: 20, archive: null, family: null };
 export const COLOURS = ['sun', 'pink', 'sky', 'mint', 'purple', 'wall'];
-const MAX_ORIGINAL = 20 * 1024 * 1024;
+// Safety cap only: the app scales photos to 10 MP before upload, which lands well under this.
+const MAX_ORIGINAL = 25 * 1024 * 1024;
 const MAX_PREVIEW = 2 * 1024 * 1024;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -194,7 +195,7 @@ export async function uploadDrawing(request, env, ctx) {
   const type = request.headers.get('content-type') || '';
   if (!type.startsWith('multipart/form-data')) return error(400, 'Expected a file upload.');
   const length = Number(request.headers.get('content-length') || 0);
-  if (length > MAX_ORIGINAL + MAX_PREVIEW + 64 * 1024) return error(413, 'That picture is too large (20 MB at most).');
+  if (length > MAX_ORIGINAL + MAX_PREVIEW + 64 * 1024) return error(413, 'That picture is too large (25 MB at most).');
 
   const limit = limitFor(ctx.account.plan);
   if (limit !== null && (await countDrawings(env, ctx.account.id)) >= limit) {
@@ -206,7 +207,7 @@ export async function uploadDrawing(request, env, ctx) {
   const original = form.get('original');
   const preview = form.get('preview');
   if (!(original instanceof File) || !(preview instanceof File)) return error(400, 'Missing picture.');
-  if (original.size > MAX_ORIGINAL || preview.size > MAX_PREVIEW) return error(413, 'That picture is too large (20 MB at most).');
+  if (original.size > MAX_ORIGINAL || preview.size > MAX_PREVIEW) return error(413, 'That picture is too large (25 MB at most).');
 
   // Check the file content, not its name: only JPEG is accepted (the browser converts every photo to JPEG).
   let orig, prev;
@@ -293,7 +294,7 @@ export async function replaceImage(request, env, ctx, id) {
   const original = form.get('original');
   const preview = form.get('preview');
   if (!(original instanceof File) || !(preview instanceof File)) return error(400, 'Missing picture.');
-  if (original.size > MAX_ORIGINAL || preview.size > MAX_PREVIEW) return error(413, 'That picture is too large (20 MB at most).');
+  if (original.size > MAX_ORIGINAL || preview.size > MAX_PREVIEW) return error(413, 'That picture is too large (25 MB at most).');
   let orig, prev;
   try {
     orig = stripJpeg(new Uint8Array(await original.arrayBuffer()));
