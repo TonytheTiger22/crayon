@@ -58,6 +58,11 @@ export default {
       url.protocol = 'https:';
       return Response.redirect(url.toString(), 301);
     }
+    // One address for search engines: www.crayonsonthewall.com → crayonsonthewall.com.
+    if (url.hostname === 'www.crayonsonthewall.com') {
+      url.hostname = 'crayonsonthewall.com';
+      return Response.redirect(url.toString(), 301);
+    }
     countVisit(request, env, ctx, url);
     if (url.pathname === '/api/join') {
       if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
