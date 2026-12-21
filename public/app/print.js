@@ -28,6 +28,7 @@ const letter = (key, size, color) => { const l = LETTERING[key] || LETTERING.cla
 const THEMES = {
   none: { label: 'None', emoji: [], color: INK },
   xmas: { label: '🎄 Christmas', emoji: ['🎄', '⭐', '🎁', '🎅', '🔔', '❄️'], color: '#b8344f' },
+  corners: { label: '⭐ Just the corners', emoji: ['🎄', '⭐', '🎁', '❄️'], color: '#b8344f', corners: true },
   snow: { label: '❄️ Snowy', emoji: ['❄️', '⛄', '✨'], color: '#3b5ba8' },
 };
 
@@ -92,8 +93,12 @@ function posterPage(d, o) {
 // Seasonal emojis spaced around the edge of the page, inside what home printers can print.
 function decorations(w, hh, theme, scale, { top = true, bottom = true } = {}) {
   if (!theme.emoji.length) return [];
-  const size = 11 * scale, inset = 4 + size / 2, step = size * 2.1; // size in mm
+  const size = (theme.corners ? 13 : 11) * scale, inset = 4 + size / 2, step = size * 2.1; // size in mm
   const spots = [];
+  const item = ([x, y], i) => ({ kind: 'text', box: { x: x - size / 2, y: y - size / 2, w: size, h: size },
+    lines: [{ text: theme.emoji[i % theme.emoji.length], font: 'emoji', weight: 400, size: size * 72 / 25.4 / 1.35, color: '#000' }] });
+  // A calmer look: one emoji in each corner.
+  if (theme.corners) return [[inset, inset], [w - inset, inset], [w - inset, hh - inset], [inset, hh - inset]].map(item);
   const along = (x1, y1, x2, y2) => {
     const len = Math.hypot(x2 - x1, y2 - y1), n = Math.max(1, Math.round(len / step));
     for (let i = 0; i < n; i++) spots.push([x1 + (x2 - x1) * (i / n), y1 + (y2 - y1) * (i / n)]);
@@ -105,8 +110,7 @@ function decorations(w, hh, theme, scale, { top = true, bottom = true } = {}) {
   along(inset, hh - inset, inset, inset);
   if (!top) spots.push([inset, inset]);
   if (!bottom) spots.push([w - inset, hh - inset]);
-  return spots.map(([x, y], i) => ({ kind: 'text', box: { x: x - size / 2, y: y - size / 2, w: size, h: size },
-    lines: [{ text: theme.emoji[i % theme.emoji.length], font: 'emoji', weight: 400, size: size * 72 / 25.4 / 1.35, color: '#000' }] }));
+  return spots.map(item);
 }
 
 // Splits a big page across home-printer sheets, with cut marks to trim and tape them together.
