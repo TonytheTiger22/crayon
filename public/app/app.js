@@ -60,11 +60,14 @@ async function fetchWithin(path, opts, ms = 20000) {
 
 // Shown instead of an endless "Loading…" when the first request fails.
 function showLoadError(x) {
-  const status = x && x.status ? ` (error ${x.status})` : '';
+  const preview = x && x.status === 503 && location.hostname !== 'crayonsonthewall.com';
+  const status = x && x.status && !preview ? ` (error ${x.status})` : '';
   render(h('div', { class: 'narrow card' },
-    h('h1', null, 'This page could not load'),
+    h('h1', null, preview ? 'This is a test link' : 'This page could not load'),
     h('p', null, ((x && x.message) || 'Something went wrong.') + status),
-    h('button', { type: 'button', class: 'btn', onclick: () => location.reload() }, 'Try again')));
+    preview
+      ? h('a', { class: 'btn', href: 'https://crayonsonthewall.com/app/' }, 'Open my collection')
+      : h('button', { type: 'button', class: 'btn', onclick: () => location.reload() }, 'Try again')));
 }
 
 async function api(path, { method = 'GET', body, form } = {}) {

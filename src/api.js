@@ -21,7 +21,7 @@ export async function api(request, env, url) {
   }
 
   // Previews have no database or storage on purpose (see wrangler.jsonc).
-  if (!env.DB || !env.DRAWINGS) return error(503, 'The archive is not available in this preview.');
+  if (!env.DB || !env.DRAWINGS) return error(503, "Your collection can't be opened on this test link. It works on crayonsonthewall.com.");
 
   try {
     await ensureSchema(env.DB);
