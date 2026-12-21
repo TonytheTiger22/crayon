@@ -24,3 +24,29 @@ td select{min-height:36px;width:auto}
 .countries li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);break-inside:avoid}
 @media (max-width:720px){.globe-row{grid-template-columns:1fr}.countries{columns:1}}
 .smtp-log{white-space:pre-wrap;font-size:13px;background:#f6f2f8;border-radius:10px;padding:12px;margin-top:12px;max-height:320px;overflow:auto}
+/* Premium · Pattern studio */
+.pv-head h1{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pv-badge{font:700 13px "DM Sans",system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:99px;background:linear-gradient(135deg,#f6d77a,#d9a441);color:#3b2a06}
+.pv-tabs{display:flex;gap:6px;margin:18px 0 14px;border-bottom:2px solid var(--line)}
+.pv-tab{background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;padding:8px 14px;font:600 16px "DM Sans",system-ui,sans-serif;color:var(--soft);cursor:pointer}
+.pv-tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--red)}
+.pv-layout{display:grid;grid-template-columns:330px minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:860px){.pv-layout{grid-template-columns:1fr}}
+.pv-controls h3{font-size:15px;font-family:"DM Sans",system-ui,sans-serif;font-weight:700;margin:16px 0 8px}
+.pv-controls h3:first-child{margin-top:0}
+.pv-samples{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.pv-thumb{aspect-ratio:1;border:2px solid var(--line);border-radius:10px;padding:0;overflow:hidden;background:#fff;cursor:pointer;font:600 13px "DM Sans",system-ui,sans-serif;color:var(--soft)}
+.pv-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.pv-thumb.on{border-color:var(--red);box-shadow:0 0 0 2px var(--red)}
+.pv-styles{display:flex;flex-wrap:wrap;gap:6px}
+.pv-swatches{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pv-chip{width:32px;height:32px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line-2);cursor:pointer;padding:0}
+.pv-pal .pv-chip[aria-pressed="false"]{opacity:.3}
+.pv-chip.on{box-shadow:0 0 0 2px var(--ink)}
+.pv-swatches input[type=color]{width:36px;height:36px;padding:0;border:0;background:none}
+.pv-group{display:grid;gap:4px}
+.pv-slider{display:grid;gap:2px;margin-top:10px;font-size:14px;font-weight:600}
+.pv-slider output{color:var(--soft);font-weight:500}
+.pv-slider input[type=range]{width:100%;accent-color:var(--red)}
+.pv-stage{display:grid;gap:10px}
+.pv-canvas{width:100%;height:auto;border-radius:14px;border:2px solid var(--line);background:#fff;display:block}

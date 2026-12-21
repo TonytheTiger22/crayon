@@ -24,7 +24,7 @@ The admin page is at /admin/. It is off until at least one of these secrets is s
 - `ADMIN_EMAIL` – your own email address. Admin sign-in emails a one-time code to it. This address can also always sign in to the archive (it skips the waitlist), and Admin → Settings → "Open my archive" opens that account without an emailed code.
 - `ADMIN_PASSWORD` – optional backup: an admin password.
 
-Admin shows accounts, counts, daily visitors by country and coupons. It never shows families' drawings, drawing names, folders or events. Every admin change is logged under Settings → Admin activity.
+Admin shows accounts, counts, daily visitors by country and coupons. Admin → Premium is the Pattern studio (`public/admin/premium.js`), a premium feature in admin-only testing: it turns a drawing's colours into crayon patterns (stripes, gingham, confetti, patchwork, waves) or repeats the drawing itself as wallpaper (straight, half-drop, brick, mirror, scattered), previews it on a wall, and downloads a seamless tile or an A3 print. It runs in the browser on the example drawings or a picture from the admin's own device, which is never uploaded. It never shows families' drawings, drawing names, folders or events. Every admin change is logged under Settings → Admin activity.
 
 ## Run locally
 
