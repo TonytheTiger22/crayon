@@ -15,7 +15,7 @@ import { SESSION_COOKIE, LOGIN_COOKIE, CODE_MINUTES, issueCode, checkCode, codeE
 import { PLAN_LIMITS, deleteAccountData } from './catalogue.js';
 import { sendEmail } from './email.js';
 import { sendSmtp } from './smtp.js';
-import { visitStats, countryStats } from './visits.js';
+import { visitStats, countryStats, sourceStats } from './visits.js';
 import { listCoupons, createCoupon, setCouponDisabled, normCode } from './coupons.js';
 
 const ADMIN_COOKIE = '__Host-cotw_admin';
@@ -120,11 +120,13 @@ async function stats(env) {
     env.DB.prepare(`SELECT CASE WHEN plan_until <= ?1 THEN 'free' ELSE plan END AS plan, COUNT(*) AS n
       FROM accounts GROUP BY 1 ORDER BY 1`).bind(now()).all(),
   ]);
-  const signups = (await env.DB.prepare('SELECT email, created_at FROM accounts ORDER BY created_at DESC LIMIT 50').all()).results;
-  let visits = [], countries = [];
-  try { [visits, countries] = await Promise.all([visitStats(env), countryStats(env)]); } catch { /* no visits yet */ }
+  const signups = (await env.DB.prepare(
+    'SELECT email, created_at, source, medium, campaign, content FROM accounts ORDER BY created_at DESC LIMIT 50'
+  ).all()).results;
+  let visits = [], countries = [], sources = [];
+  try { [visits, countries, sources] = await Promise.all([visitStats(env), countryStats(env), sourceStats(env)]); } catch { /* no visits yet */ }
   return json({
-    visits, countries, signups,
+    visits, countries, signups, sources,
     accounts: accounts.n, new_7d: newWeek.n, new_30d: newMonth.n, active_7d: active.n,
     drawings: drawings.n, storage_bytes: drawings.bytes, at_free_limit: atCap.n,
     plans: plans.results,
@@ -136,6 +138,7 @@ async function listAccounts(url, env) {
   const { results } = await env.DB.prepare(
     `SELECT a.id, a.email, CASE WHEN a.plan_until <= ?3 THEN 'free' ELSE a.plan END AS plan,
        CASE WHEN a.plan_until <= ?3 THEN NULL ELSE a.plan_until END AS plan_until, a.created_at,
+       a.source, a.medium, a.campaign, a.content,
        (SELECT COUNT(*) FROM drawings d WHERE d.account_id = a.id) AS drawings,
        (SELECT COALESCE(SUM(d.bytes + d.preview_bytes), 0) FROM drawings d WHERE d.account_id = a.id) AS bytes,
        (SELECT COUNT(*) FROM folders f WHERE f.account_id = a.id) AS folders,
