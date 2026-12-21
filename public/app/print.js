@@ -100,8 +100,8 @@ function bookPages(drawings, o) {
   const area = { x: m, y: m, w: pw - 2 * m, h: ph - 2 * m };
   const pages = [];
 
-  // Cover: title, the cover drawing, subtitle.
-  const cover = drawings.find((d) => d.id === o.cover) || drawings[0];
+  // Cover: title, the cover drawing the parent picked (any drawing, even one not inside), subtitle.
+  const cover = o.coverDrawing || drawings[0];
   const title = [{ text: o.title.trim() || 'Our drawings', font: 'serif', weight: 600, size: 32 * scale, color: INK }];
   const titleH = textHeight(title) + 4;
   const items = [{ kind: 'text', box: { x: m, y: m + 6 * scale, w: area.w, h: titleH }, lines: title }];
@@ -109,6 +109,10 @@ function bookPages(drawings, o) {
   below.h = ph - m - below.y;
   if (cover) items.push(...pictureBlock(cover, below, o.sub.trim() ? [{ text: o.sub.trim(), font: 'sans', weight: 500, size: 13 * scale, color: SOFT }] : [], 7 * scale));
   pages.push({ w: pw, h: ph, items });
+
+  // Page 2: a message for the person receiving the book.
+  const message = (o.message || '').trim();
+  if (message) pages.push({ w: pw, h: ph, items: [messageBlock(message, { x: m + 8, y: m, w: area.w - 16, h: area.h * 0.8 }, scale)] });
 
   for (const d of drawings) {
     const sub = [d.drawn_on ? fmtDate(d.drawn_on) : '', d.event_name].filter(Boolean).join(' · ');
@@ -119,12 +123,40 @@ function bookPages(drawings, o) {
   const back = { w: pw, h: ph, items: [{ kind: 'text', box: { x: m, y: ph - m - 12, w: area.w, h: 10 },
     lines: [{ text: 'Made with Crayons on the Wall', font: 'sans', weight: 400, size: 8, color: SOFT }] }] };
   const blank = () => ({ w: pw, h: ph, items: [] });
-  // Booklets need a multiple of 4 pages: blank inside cover first, then blanks before the back.
-  const pad = (4 - ((pages.length + 1) % 4)) % 4;
-  if (pad) pages.splice(1, 0, blank());
-  for (let i = 1; i < pad; i++) pages.push(blank());
+  // Booklets need a multiple of 4 pages: with no message, a blank inside cover first; then blanks before the back.
+  let pad = (4 - ((pages.length + 1) % 4)) % 4;
+  if (pad && !message) { pages.splice(1, 0, blank()); pad--; }
+  for (let i = 0; i < pad; i++) pages.push(blank());
   pages.push(back);
   return pages;
+}
+
+// Wraps a message to the width, shrinking the type until it fits the box.
+let measureCtx;
+function wrapText(text, line, maxMm) {
+  measureCtx = measureCtx || document.createElement('canvas').getContext('2d');
+  const k = 10; // measure at 10 px per mm
+  measureCtx.font = `${line.weight} ${line.size * 25.4 / 72 * k}px ${FONTS[line.font]}`;
+  const out = [];
+  for (const para of text.split(/\n/)) {
+    let cur = '';
+    for (const word of para.split(/\s+/).filter(Boolean)) {
+      const next = cur ? `${cur} ${word}` : word;
+      if (cur && measureCtx.measureText(next).width > maxMm * k) { out.push(cur); cur = word; } else cur = next;
+    }
+    out.push(cur);
+  }
+  return out.map((t) => ({ ...line, text: t || ' ' }));
+}
+
+function messageBlock(message, box, scale) {
+  let size = 16 * scale, lines;
+  do {
+    lines = wrapText(message, { font: 'serif', weight: 500, size, color: INK }, box.w);
+    size *= 0.92;
+  } while (textHeight(lines) > box.h && size > 6);
+  const hh = textHeight(lines);
+  return { kind: 'text', box: { x: box.x, y: box.y + (box.h - hh) / 2, w: box.w, h: hh }, lines };
 }
 
 // Puts booklet pages two to a sheet side, in the order that folds into a book.
@@ -515,16 +547,30 @@ async function showBook(params) {
   const picked = new Set(all.map((d) => d.id));
   const o = {
     paper: usPaper() ? 'letter' : 'a4', format: 'booklet', captions: true, order: 'old',
-    title: source ? source.name : 'Our drawings', sub: span, cover: null,
+    title: source ? source.name : 'Our drawings', sub: span, cover: null, message: '',
   };
   const chosen = () => all.filter((d) => picked.has(d.id)).sort((a, b) => (key(a) < key(b) ? -1 : 1) * (o.order === 'old' ? 1 : -1));
 
   const stage = h('div', { class: 'book-stage' });
   const info = h('p', { class: 'muted small-text' });
-  const coverSelect = h('select', { onchange: (e) => { o.cover = e.target.value || null; redraw(); } });
+  // Cover picker: tap any drawing from this folder or event.
+  const coverPicker = h('div', { class: 'cover-picker', role: 'radiogroup', 'aria-label': 'Cover picture' },
+    all.map((d) => {
+      const b = h('button', { type: 'button', role: 'radio', 'aria-checked': 'false', title: d.name, 'aria-label': d.name },
+        h('img', { src: preview(d.id), alt: '' }));
+      b.addEventListener('click', () => {
+        o.cover = d.id;
+        coverPicker.querySelectorAll('button').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+        redraw();
+      });
+      b.dataset.id = d.id;
+      return b;
+    }));
 
   const draw = () => {
     const list = chosen();
+    o.coverDrawing = all.find((d) => d.id === o.cover) || list[0];
+    coverPicker.querySelectorAll('button').forEach((x) => x.setAttribute('aria-checked', String(!!o.coverDrawing && x.dataset.id === o.coverDrawing.id)));
     const pages = list.length ? bookPages(list, o) : [];
     const booklet = o.format === 'booklet';
     // Show pages the way the finished book opens: cover alone, then pairs.
@@ -536,8 +582,6 @@ async function showBook(params) {
     info.textContent = !pages.length ? '' : booklet
       ? `${pages.length} pages, ${pages.length / 4 === 1 ? 'one sheet' : `${pages.length / 4} sheets`} of ${paper} printed on both sides.${pages.length > 40 ? ' Over about 40 pages a booklet gets hard to fold: try one drawing per page, or two books.' : ''}`
       : `${pages.length} pages of ${paper}.`;
-    coverSelect.replaceChildren(h('option', { value: '' }, 'First drawing'),
-      list.map((d) => h('option', { value: d.id, selected: d.id === o.cover }, d.name)));
   };
   const redraw = debounce(draw);
 
@@ -549,6 +593,7 @@ async function showBook(params) {
   const download = makePdfButton('Download PDF', async (progress) => {
     const list = chosen();
     if (!list.length) throw new Error('Pick at least one drawing.');
+    o.coverDrawing = all.find((d) => d.id === o.cover) || list[0];
     const pages = bookPages(list, o);
     const booklet = o.format === 'booklet';
     const blob = await buildPdf(booklet ? impose(pages) : pages, o.title || 'Storybook', { duplex: booklet, progress });
@@ -573,7 +618,10 @@ async function showBook(params) {
         h('label', null, 'Title', h('input', { value: o.title, maxlength: 60, oninput: (e) => { o.title = e.target.value; redraw(); } })),
         h('label', null, 'Under the cover picture', h('span', { class: 'hint' }, 'Dates, or “by Mia, age 5”.'),
           h('input', { value: o.sub, maxlength: 60, oninput: (e) => { o.sub = e.target.value; redraw(); } })),
-        h('label', null, 'Cover picture', coverSelect),
+        h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Cover picture'),
+          h('span', { class: 'hint small-text muted' }, 'Tap the drawing to put on the front.'), coverPicker),
+        h('label', null, 'Message on page 2', h('span', { class: 'hint' }, 'Optional. For whoever gets the book, like “For Granny, with love from Mia”.'),
+          h('textarea', { rows: 4, maxlength: 600, oninput: (e) => { o.message = e.target.value; redraw(); } })),
         choice('Paper', [['a4', 'A4'], ['letter', 'US Letter']], o.paper, (v) => { o.paper = v; redraw(); }),
         choice('Book style', [['booklet', 'Fold-and-staple booklet'], ['full', 'One drawing per page']], o.format, (v) => { o.format = v; redraw(); }),
         choice('Order', [['old', 'Oldest first'], ['new', 'Newest first']], o.order, (v) => { o.order = v; redraw(); }),

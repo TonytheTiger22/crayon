@@ -148,3 +148,9 @@ input[type=range]{width:100%}
 .pick input{position:absolute;top:10px;left:10px;width:20px;height:20px;accent-color:var(--blue)}
 .pick img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:var(--line)}
 .pick span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+textarea{font:16px/1.45 "DM Sans",sans-serif;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--ink);width:100%;resize:vertical}
+textarea:focus{border-color:var(--blue);outline:none}
+.cover-picker{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px}
+.cover-picker button{flex:none;width:64px;height:64px;padding:0;border:3px solid transparent;border-radius:10px;background:var(--line);cursor:pointer;overflow:hidden}
+.cover-picker button img{width:100%;height:100%;object-fit:cover;display:block}
+.cover-picker button[aria-checked=true]{border-color:var(--blue);box-shadow:0 0 0 2px var(--bg),0 0 0 4px rgba(90,61,200,.25)}
