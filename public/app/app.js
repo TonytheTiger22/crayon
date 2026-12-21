@@ -152,12 +152,12 @@ function showSignIn(prefill = '') {
 
   render(h('div', { class: 'narrow card' },
     h('h1', null, 'Sign in or create your account'),
-    h('p', { class: 'muted', style: 'margin-top:12px' }, "Your collection is linked to your email address, so there's no password to remember. Pop it in and we'll send you a code. New here? We'll set up your family's collection the moment you sign in."),
-    h('ul', { class: 'perks' },
+    h('ul', { class: 'perks', style: 'margin-top:16px' },
       h('li', null, 'Snap and keep every drawing in one private place'),
       h('li', null, 'Sort by child and age, and share with family'),
       h('li', null, 'Turn the favourites into storybooks and prints')),
     form,
+    h('p', { class: 'muted small-text', style: 'margin-top:12px' }, "Your collection is linked to your email address, so there's no password to remember. Pop it in and we'll send you a code. New here? We'll set up your family's collection the moment you sign in."),
     h('p', { class: 'muted small-text' }, 'We never ask for details about your children. ', h('a', { href: '/privacy', target: '_blank' }, 'Privacy notice'), '.')));
   email.focus();
 }
