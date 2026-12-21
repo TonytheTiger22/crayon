@@ -3,7 +3,7 @@
 Landing page and waitlist for Crayons on the Wall, deployed as a Cloudflare Worker with static assets.
 
 - `public/` – the site: `index.html`, `privacy.html` (served at /privacy), favicon, self-hosted fonts
-- `public/app/` – the archive dashboard at /app/ (plain JavaScript, no third-party code)
+- `public/app/` – the archive dashboard at /app/ (plain JavaScript, no third-party code); `print.js` makes print-ready PDFs in the browser: posters (A4–A2, US Letter–18×24 in, or split across home-printer sheets) and storybooks (fold-and-staple booklet or one drawing per page)
 - `src/worker.js` – serves `public/`, handles `POST /api/join` (waitlist) and routes `/api/*` to the archive API
 - `src/api.js`, `src/auth.js`, `src/catalogue.js` – archive API: email-code sign-in, sessions, folders, events, drawings, export, account deletion
 - `src/jpeg.js` – strips EXIF/GPS and other metadata from uploaded JPEGs; `src/zip.js` – streaming ZIP for exports

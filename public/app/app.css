@@ -123,3 +123,28 @@ section.block{margin-top:28px}
 .crop-box .sw{left:-11px;bottom:-11px;cursor:nesw-resize}.crop-box .se{right:-11px;bottom:-11px;cursor:nwse-resize}
 input[type=range]{width:100%}
 .drop.big .add-plus{width:76px;height:76px;font-size:48px}
+
+/* posters and storybooks */
+.print-layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px;align-items:start;margin-top:18px}
+.print-layout.book{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+@media(max-width:800px){.print-layout,.print-layout.book{grid-template-columns:minmax(0,1fr)}}
+.print-form{display:grid;gap:16px}
+.print-stage{display:grid;place-items:center;background:#efe9f6;border-radius:18px;padding:22px;min-height:200px}
+.paper{display:block;max-width:100%;height:auto;background:#fff;box-shadow:0 1px 2px rgba(43,26,63,.12),0 10px 26px -8px rgba(43,26,63,.3)}
+.print-stage .paper{width:auto}
+.field{display:grid;gap:6px}
+.field-label{font-weight:600}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.cap-fields{display:grid;gap:12px}
+.tips{margin:0;padding-left:18px;color:var(--soft);display:grid;gap:4px}
+.book-stage{display:flex;flex-wrap:wrap;gap:18px 22px;background:#efe9f6;border-radius:18px;padding:22px;max-height:720px;overflow:auto;align-content:flex-start}
+.spread{display:flex;gap:0}
+.spread figure{margin:0;display:grid;gap:4px;justify-items:center}
+.spread figcaption{font-size:12px;color:var(--soft)}
+.picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px;margin-top:12px}
+.pick{position:relative;display:grid;gap:4px;font-weight:500;font-size:14px;background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:6px;cursor:pointer}
+.pick:has(input:checked){border-color:var(--blue)}
+.pick:not(:has(input:checked)) img{opacity:.4}
+.pick input{position:absolute;top:10px;left:10px;width:20px;height:20px;accent-color:var(--blue)}
+.pick img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:var(--line)}
+.pick span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

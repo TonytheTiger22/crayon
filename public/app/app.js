@@ -273,7 +273,9 @@ async function showFolder(id) {
   render(
     h('p', null, h('a', { href: '#/' }, '← Your collection')),
     h('div', { class: 'row spread' }, title,
-      h('a', { class: 'btn small', href: `#/add?folder=${folder.id}` }, 'Add to this folder')),
+      h('div', { class: 'row' },
+        drawings.length ? h('a', { class: 'btn ghost small', href: `#/book?folder=${folder.id}` }, '📖 Make a storybook') : null,
+        h('a', { class: 'btn small', href: `#/add?folder=${folder.id}` }, 'Add to this folder'))),
     h('p', { class: 'muted' }, plural(drawings.length, 'drawing', 'drawings')),
     chips, h('div', { style: 'height:14px' }), gridBox, tools);
 }
@@ -314,7 +316,8 @@ async function showEvent(id) {
   const name = h('input', { value: ev.name, maxlength: 60, 'aria-label': 'Event name' });
   render(
     h('p', null, h('a', { href: '#/' }, '← Your collection')),
-    title,
+    h('div', { class: 'row spread' }, title,
+      drawings.length ? h('a', { class: 'btn ghost small', href: `#/book?event=${id}` }, '📖 Make a storybook') : null),
     h('p', { class: 'muted' }, `${plural(drawings.length, 'drawing', 'drawings')}, from every folder`),
     grid(drawings, 'No drawings with this event.'),
     h('section', { class: 'block card' },
@@ -428,6 +431,7 @@ async function showDrawing(id) {
           `Added ${fmtDate(d.created_at)}${d.width ? ` · ${d.width} × ${d.height}` : ''}`),
         h('div', { class: 'row', style: 'margin-top:8px' },
           h('a', { class: 'btn small', href: `#/drawing/${d.id}/clean` }, '✨ Clean up'),
+          h('a', { class: 'btn small', href: `#/drawing/${d.id}/poster` }, '🖨 Make a poster'),
           d.has_raw ? h('button', {
             type: 'button', class: 'btn ghost small',
             onclick: async (e) => {
@@ -875,6 +879,8 @@ async function route() {
     else if (parts[0] === 'folder' && parts[1]) await showFolder(parts[1]);
     else if (parts[0] === 'event' && parts[1]) await showEvent(parts[1]);
     else if (parts[0] === 'drawing' && parts[1] && parts[2] === 'clean') await showCleanup(parts[1]);
+    else if (parts[0] === 'drawing' && parts[1] && parts[2] === 'poster') await showPoster(parts[1]);
+    else if (parts[0] === 'book') await showBook(params);
     else if (parts[0] === 'drawing' && parts[1]) await showDrawing(parts[1]);
     else if (parts[0] === 'add') await showAdd(params);
     else if (parts[0] === 'search') await showSearch(params);
