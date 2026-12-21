@@ -1,4 +1,4 @@
-:root{color-scheme:light;--bg:#fbf8ff;--paper:#fff;--ink:#2b1a3f;--ink-2:#45355a;--mute:#6b5a80;--line:#e8e0f2;--line-2:#dcd2ea;--coral:#c94f6d;--coral-d:#a83a58;--coral-t:#fbe9ef;--violet:#5a3dc8;--lilac:#e6ddff;--teal:#3b2560;--teal-d:#2b1a3f;--sand:#fff4d6;--aqua:#e3f5ec;--blush:#f3eefb;--palm:#fbe9ef}
+:root{color-scheme:light;--bg:#fbf8ff;--paper:#fff;--ink:#2b1a3f;--ink-2:#45355a;--mute:#6b5a80;--line:#e8e0f2;--line-2:#dcd2ea;--coral:#c94f6d;--coral-d:#a83a58;--coral-t:#fbe9ef;--violet:#5a3dc8;--green:#2f8a5a;--green-d:#23704a;--lilac:#e6ddff;--teal:#3b2560;--teal-d:#2b1a3f;--sand:#fff4d6;--aqua:#e3f5ec;--blush:#f3eefb;--palm:#fbe9ef}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 a{color:inherit}
