@@ -23,9 +23,9 @@
     canvas.className = 'globe-canvas';
     canvas.setAttribute('role', 'img');
     const top = Object.entries(counts || {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
-    canvas.setAttribute('aria-label', top.length
+    canvas.setAttribute('aria-label', opts.label || (top.length
       ? 'Globe of visitors. Most visitors from ' + top.map(([c, n]) => `${c} (${n})`).join(', ')
-      : 'Globe of visitors. No visitors yet.');
+      : 'Globe of visitors. No visitors yet.'));
     const tip = document.createElement('div');
     tip.className = 'globe-tip';
     tip.hidden = true;
@@ -108,8 +108,8 @@
         hover = f;
         if (f) {
           const n = (counts || {})[f.properties.iso2] || 0;
-          tip.textContent = `${f.properties.name}: ${n} visitor${n === 1 ? '' : 's'}`;
-          tip.hidden = false;
+          tip.textContent = opts.tip ? opts.tip(f.properties.name, n) : `${f.properties.name}: ${n} visitor${n === 1 ? '' : 's'}`;
+          tip.hidden = !tip.textContent;
         } else tip.hidden = true;
         draw();
       }

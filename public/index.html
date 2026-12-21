@@ -171,6 +171,11 @@ nav a{white-space:nowrap}
 @media(max-width:860px){.feat .wrap{grid-template-columns:minmax(0,1fr)}.feat.flip .collage{order:0}}
 
 /* pricing */
+.world{padding-top:clamp(80px,10vw,136px)}
+.world header{text-align:center;margin-bottom:32px}
+.world header p{color:var(--mute);font-size:19px;margin-top:14px}
+.world header b{color:var(--coral);font-weight:700}
+.world-globe{max-width:460px;min-height:min(460px,90vw);margin:0 auto}
 .pricing{padding-block:clamp(80px,10vw,136px)}
 .pricing header{text-align:center;margin-bottom:48px}
 .pricing header p{color:var(--mute);font-size:19px;margin-top:14px}
@@ -348,6 +353,13 @@ footer a:hover{color:var(--ink)}
   </div>
 </section>
 
+<section class="world" id="world" hidden>
+  <div class="wrap">
+    <header><h2>Kept all over the world</h2><p>Families in <b data-n>many</b> countries have found us so far. Give the globe a spin.</p></header>
+    <div class="world-globe"></div>
+  </div>
+</section>
+
 <section class="pricing" id="pricing">
   <div class="wrap">
     <header><h2>Simple pricing</h2><p>No card, no catch. Bigger plans are on the way.</p></header>
@@ -386,6 +398,23 @@ footer a:hover{color:var(--ink)}
   if(rot&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     let i=0;setInterval(()=>{i=(i+1)%words.length;rot.textContent=words[i]},2200);
   }
+  // Visitor globe: load its scripts only when the section is near the screen.
+  const world=document.getElementById('world');
+  fetch('/api/globe').then(r=>r.ok?r.json():null).then(d=>{
+    const glow=d&&d.countries||{};const n=Object.keys(glow).length;
+    if(n<3||!world)return;
+    world.querySelector('[data-n]').textContent=n;
+    world.hidden=false;
+    const load=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+    const css=document.createElement('link');css.rel='stylesheet';css.href='/globe/globe.css';document.head.appendChild(css);
+    const io=new IntersectionObserver(es=>{
+      if(!es.some(e=>e.isIntersecting))return;io.disconnect();
+      Promise.all([load('/globe/d3.min.js'),load('/globe/topojson-client.min.js')]).then(()=>load('/globe/globe.js'))
+        .then(()=>CrayonGlobe.mount(world.querySelector('.world-globe'),glow,{maxSize:460,label:'Globe showing the '+n+' countries our visitors come from',tip:(name,p)=>p?name+': '+p+'% of visitors':name}))
+        .catch(()=>{world.hidden=true});
+    },{rootMargin:'400px'});
+    io.observe(world);
+  }).catch(()=>{});
   fetch('/api/geo').then(r=>r.ok?r.json():null).then(d=>{
     const cc=d&&typeof d.country==='string'?d.country:'';if(!cc)return;
     if(['US','CA'].includes(cc))document.querySelectorAll('[data-mum]').forEach(e=>e.textContent='Mom');
