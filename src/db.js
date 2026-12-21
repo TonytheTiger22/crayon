@@ -99,6 +99,13 @@ export const STATEMENTS = [
     token_hash TEXT PRIMARY KEY,
     email TEXT NOT NULL,
     expires_at TEXT NOT NULL)`,
+  // Family sharing: the owner's collection is shared with these email addresses. Each address
+  // can be in one family; when it signs in it sees and adds to the owner's collection.
+  `CREATE TABLE IF NOT EXISTS family_members (
+    email TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL,
+    invited_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS family_members_owner ON family_members(owner_id)`,
   `CREATE TABLE IF NOT EXISTS visits_daily (
     day TEXT PRIMARY KEY,
     visitors INTEGER NOT NULL DEFAULT 0,

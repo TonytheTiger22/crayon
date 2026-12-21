@@ -65,3 +65,10 @@ CREATE TABLE IF NOT EXISTS drawings (
 CREATE INDEX IF NOT EXISTS drawings_account ON drawings(account_id, created_at);
 
 CREATE INDEX IF NOT EXISTS drawings_hash ON drawings(account_id, sha256);
+
+CREATE TABLE IF NOT EXISTS family_members (
+  email TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  invited_at TEXT NOT NULL);
+
+CREATE INDEX IF NOT EXISTS family_members_owner ON family_members(owner_id);

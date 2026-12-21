@@ -6,6 +6,7 @@ Landing page and waitlist for Crayons on the Wall, deployed as a Cloudflare Work
 - `public/app/` – the archive dashboard at /app/ (plain JavaScript, no third-party code); `print.js` makes print-ready PDFs in the browser: posters (A4–A2, US Letter–18×24 in, or split across home-printer sheets) and storybooks (fold-and-staple booklet or one drawing per page)
 - `src/worker.js` – serves `public/`, handles `POST /api/join` (waitlist) and routes `/api/*` to the archive API
 - `src/api.js`, `src/auth.js`, `src/catalogue.js` – archive API: email-code sign-in, sessions, folders, events, drawings, export, account deletion
+- `src/family.js` – family sharing: the owner invites people by email (Settings → Family sharing); they sign in with their own email and see and add to the owner's collection
 - `src/jpeg.js` – strips EXIF/GPS and other metadata from uploaded JPEGs; `src/zip.js` – streaming ZIP for exports
 - `wrangler.jsonc` – Worker config. D1 `crayons-waitlist` (binding `WAITLIST`), D1 `crayons-archive` (binding `DB`, EU jurisdiction) and R2 `crayons-drawings` (binding `DRAWINGS`, EU jurisdiction) are created on first deploy
 - `schema.sql` – the `signups` table; `schema-app.sql` – the archive tables (the worker creates all tables on first use)

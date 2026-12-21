@@ -1,5 +1,5 @@
 // Folders, events and drawings. Every query is scoped to the signed-in account
-// (ctx.account.id from the session), never to an id taken from the request alone.
+// (ctx.coll.id from the session), never to an id taken from the request alone.
 
 import { json, error, now, newId, sha256, text, readJson, cookie } from './util.js';
 import { stripJpeg } from './jpeg.js';
@@ -33,12 +33,14 @@ async function countDrawings(env, accountId) {
 }
 
 export async function me(env, ctx) {
-  const count = await countDrawings(env, ctx.account.id);
+  const count = await countDrawings(env, ctx.coll.id);
   return json({
     email: ctx.account.email,
-    plan: ctx.account.plan,
-    plan_until: ctx.account.plan_until,
-    limit: limitFor(ctx.account.plan),
+    // Set when this person sees a collection shared with them: the owner's email.
+    shared_by: ctx.coll.shared ? ctx.coll.email : null,
+    plan: ctx.coll.plan,
+    plan_until: ctx.coll.plan_until,
+    limit: limitFor(ctx.coll.plan),
     count,
     created_at: ctx.account.created_at,
   });
@@ -52,10 +54,10 @@ export async function listFolders(env, ctx) {
        (SELECT COUNT(*) FROM drawings d WHERE d.folder_id = f.id AND d.account_id = f.account_id) AS count,
        (SELECT d.id FROM drawings d WHERE d.folder_id = f.id AND d.account_id = f.account_id ORDER BY d.created_at DESC LIMIT 1) AS cover
      FROM folders f WHERE f.account_id = ?1 ORDER BY f.name COLLATE NOCASE`
-  ).bind(ctx.account.id).all();
+  ).bind(ctx.coll.id).all();
   const unsorted = await env.DB.prepare(
     'SELECT COUNT(*) AS n FROM drawings WHERE account_id = ?1 AND folder_id IS NULL'
-  ).bind(ctx.account.id).first();
+  ).bind(ctx.coll.id).first();
   return json({ folders: results, unsorted: unsorted.n });
 }
 
@@ -66,33 +68,33 @@ export async function createFolder(request, env, ctx) {
   let colour = d.colour;
   if (!COLOURS.includes(colour)) {
     // Each new folder takes the next colour in turn.
-    const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM folders WHERE account_id = ?1').bind(ctx.account.id).first();
+    const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM folders WHERE account_id = ?1').bind(ctx.coll.id).first();
     colour = COLOURS[n.n % COLOURS.length];
   }
   const id = newId();
   await env.DB.prepare('INSERT INTO folders (id, account_id, name, colour, created_at) VALUES (?1, ?2, ?3, ?4, ?5)')
-    .bind(id, ctx.account.id, name, colour, now()).run();
+    .bind(id, ctx.coll.id, name, colour, now()).run();
   return json({ id, name, colour, count: 0 }, 201);
 }
 
 export async function updateFolder(request, env, ctx, id) {
   const d = await readJson(request);
   if (!d) return error(400, 'bad request');
-  const folder = await env.DB.prepare('SELECT * FROM folders WHERE id = ?1 AND account_id = ?2').bind(id, ctx.account.id).first();
+  const folder = await env.DB.prepare('SELECT * FROM folders WHERE id = ?1 AND account_id = ?2').bind(id, ctx.coll.id).first();
   if (!folder) return error(404, 'Folder not found.');
   const name = d.name !== undefined ? text(d.name, 60) : folder.name;
   if (!name) return error(400, 'Give the folder a name.');
   const colour = COLOURS.includes(d.colour) ? d.colour : folder.colour;
   await env.DB.prepare('UPDATE folders SET name = ?1, colour = ?2 WHERE id = ?3 AND account_id = ?4')
-    .bind(name, colour, id, ctx.account.id).run();
+    .bind(name, colour, id, ctx.coll.id).run();
   return json({ id, name, colour });
 }
 
 // Deleting a folder keeps its drawings: they move to Unsorted.
 export async function deleteFolder(env, ctx, id) {
   await env.DB.batch([
-    env.DB.prepare('UPDATE drawings SET folder_id = NULL WHERE folder_id = ?1 AND account_id = ?2').bind(id, ctx.account.id),
-    env.DB.prepare('DELETE FROM folders WHERE id = ?1 AND account_id = ?2').bind(id, ctx.account.id),
+    env.DB.prepare('UPDATE drawings SET folder_id = NULL WHERE folder_id = ?1 AND account_id = ?2').bind(id, ctx.coll.id),
+    env.DB.prepare('DELETE FROM folders WHERE id = ?1 AND account_id = ?2').bind(id, ctx.coll.id),
   ]);
   return json({ ok: true });
 }
@@ -104,7 +106,7 @@ export async function listEvents(env, ctx) {
     `SELECT e.id, e.name, e.created_at,
        (SELECT COUNT(*) FROM drawings d WHERE d.event_id = e.id AND d.account_id = e.account_id) AS count
      FROM events e WHERE e.account_id = ?1 ORDER BY e.name COLLATE NOCASE`
-  ).bind(ctx.account.id).all();
+  ).bind(ctx.coll.id).all();
   return json({ events: results });
 }
 
@@ -128,9 +130,9 @@ export async function updateEvent(request, env, ctx, id) {
   const name = text(d && d.name, 60);
   if (!name) return error(400, 'Give the event a name.');
   const clash = await env.DB.prepare('SELECT id FROM events WHERE account_id = ?1 AND name = ?2 COLLATE NOCASE AND id != ?3')
-    .bind(ctx.account.id, name, id).first();
+    .bind(ctx.coll.id, name, id).first();
   if (clash) return error(400, 'You already have an event with that name.');
-  const r = await env.DB.prepare('UPDATE events SET name = ?1 WHERE id = ?2 AND account_id = ?3').bind(name, id, ctx.account.id).run();
+  const r = await env.DB.prepare('UPDATE events SET name = ?1 WHERE id = ?2 AND account_id = ?3').bind(name, id, ctx.coll.id).run();
   if (!r.meta.changes) return error(404, 'Event not found.');
   return json({ id, name });
 }
@@ -138,8 +140,8 @@ export async function updateEvent(request, env, ctx, id) {
 // Deleting an event keeps its drawings; they just lose the event label.
 export async function deleteEvent(env, ctx, id) {
   await env.DB.batch([
-    env.DB.prepare('UPDATE drawings SET event_id = NULL WHERE event_id = ?1 AND account_id = ?2').bind(id, ctx.account.id),
-    env.DB.prepare('DELETE FROM events WHERE id = ?1 AND account_id = ?2').bind(id, ctx.account.id),
+    env.DB.prepare('UPDATE drawings SET event_id = NULL WHERE event_id = ?1 AND account_id = ?2').bind(id, ctx.coll.id),
+    env.DB.prepare('DELETE FROM events WHERE id = ?1 AND account_id = ?2').bind(id, ctx.coll.id),
   ]);
   return json({ ok: true });
 }
@@ -154,7 +156,7 @@ const DRAWING_FROM = `FROM drawings d
 
 export async function listDrawings(url, env, ctx) {
   const where = ['d.account_id = ?1'];
-  const binds = [ctx.account.id];
+  const binds = [ctx.coll.id];
   const folder = url.searchParams.get('folder');
   const event = url.searchParams.get('event');
   const q = text(url.searchParams.get('q'), 60);
@@ -178,7 +180,7 @@ export async function listDrawings(url, env, ctx) {
 
 async function getDrawing(env, ctx, id) {
   return env.DB.prepare(`SELECT ${DRAWING_COLUMNS} ${DRAWING_FROM} WHERE d.id = ?1 AND d.account_id = ?2`)
-    .bind(id, ctx.account.id).first();
+    .bind(id, ctx.coll.id).first();
 }
 
 export async function showDrawing(env, ctx, id) {
@@ -188,7 +190,7 @@ export async function showDrawing(env, ctx, id) {
 
 async function folderBelongs(env, ctx, folderId) {
   if (!folderId) return true;
-  return !!(await env.DB.prepare('SELECT 1 FROM folders WHERE id = ?1 AND account_id = ?2').bind(folderId, ctx.account.id).first());
+  return !!(await env.DB.prepare('SELECT 1 FROM folders WHERE id = ?1 AND account_id = ?2').bind(folderId, ctx.coll.id).first());
 }
 
 export async function uploadDrawing(request, env, ctx) {
@@ -197,8 +199,8 @@ export async function uploadDrawing(request, env, ctx) {
   const length = Number(request.headers.get('content-length') || 0);
   if (length > MAX_ORIGINAL + MAX_PREVIEW + 64 * 1024) return error(413, 'That picture is too large (25 MB at most).');
 
-  const limit = limitFor(ctx.account.plan);
-  if (limit !== null && (await countDrawings(env, ctx.account.id)) >= limit) {
+  const limit = limitFor(ctx.coll.plan);
+  if (limit !== null && (await countDrawings(env, ctx.coll.id)) >= limit) {
     return error(403, `The free plan keeps ${limit} drawings. Export or delete some to add more.`, { code: 'limit' });
   }
 
@@ -226,15 +228,15 @@ export async function uploadDrawing(request, env, ctx) {
   const name = text(form.get('name'), 80) || 'Untitled';
 
   const hash = await sha256(orig.bytes);
-  const dupe = await env.DB.prepare('SELECT id FROM drawings WHERE account_id = ?1 AND sha256 = ?2').bind(ctx.account.id, hash).first();
+  const dupe = await env.DB.prepare('SELECT id FROM drawings WHERE account_id = ?1 AND sha256 = ?2').bind(ctx.coll.id, hash).first();
   if (dupe) return error(409, 'This drawing is already in your collection.', { code: 'duplicate', id: dupe.id });
 
-  const eventId = await eventIdFor(env, ctx.account.id, form.get('event'));
+  const eventId = await eventIdFor(env, ctx.coll.id, form.get('event'));
   const id = newId();
   const meta = { httpMetadata: { contentType: 'image/jpeg' } };
   await Promise.all([
-    env.DRAWINGS.put(originalKey(ctx.account.id, id), orig.bytes, meta),
-    env.DRAWINGS.put(previewKey(ctx.account.id, id), prev.bytes, meta),
+    env.DRAWINGS.put(originalKey(ctx.coll.id, id), orig.bytes, meta),
+    env.DRAWINGS.put(previewKey(ctx.coll.id, id), prev.bytes, meta),
   ]);
 
   // Insert only while the account is under its limit, so parallel uploads cannot pass it.
@@ -242,10 +244,10 @@ export async function uploadDrawing(request, env, ctx) {
     `INSERT INTO drawings (id, account_id, folder_id, event_id, name, drawn_on, source, width, height, bytes, preview_bytes, sha256, created_at)
      SELECT ?1, ?2, ?3, ?4, ?5, ?6, 'web', ?7, ?8, ?9, ?10, ?11, ?12
      WHERE ?13 IS NULL OR (SELECT COUNT(*) FROM drawings WHERE account_id = ?2) < ?13`
-  ).bind(id, ctx.account.id, folderId, eventId, name, drawnOn, orig.width, orig.height,
+  ).bind(id, ctx.coll.id, folderId, eventId, name, drawnOn, orig.width, orig.height,
     orig.bytes.length, prev.bytes.length, hash, now(), limit).run();
   if (!r.meta.changes) {
-    await env.DRAWINGS.delete([originalKey(ctx.account.id, id), previewKey(ctx.account.id, id)]);
+    await env.DRAWINGS.delete([originalKey(ctx.coll.id, id), previewKey(ctx.coll.id, id)]);
     return error(403, `The free plan keeps ${limit} drawings. Export or delete some to add more.`, { code: 'limit' });
   }
   return json(await getDrawing(env, ctx, id), 201);
@@ -268,19 +270,19 @@ export async function updateDrawing(request, env, ctx, id) {
     drawnOn = validDate(d.drawn_on);
     if (drawnOn === undefined) return error(400, 'That date is not valid.');
   }
-  const eventId = d.event !== undefined ? await eventIdFor(env, ctx.account.id, d.event) : current.event_id;
+  const eventId = d.event !== undefined ? await eventIdFor(env, ctx.coll.id, d.event) : current.event_id;
 
   await env.DB.prepare(
     'UPDATE drawings SET name = ?1, folder_id = ?2, event_id = ?3, drawn_on = ?4 WHERE id = ?5 AND account_id = ?6'
-  ).bind(name, folderId, eventId, drawnOn, id, ctx.account.id).run();
+  ).bind(name, folderId, eventId, drawnOn, id, ctx.coll.id).run();
   return json(await getDrawing(env, ctx, id));
 }
 
 // Deletes the files as well as the row.
 export async function deleteDrawing(env, ctx, id) {
-  const r = await env.DB.prepare('DELETE FROM drawings WHERE id = ?1 AND account_id = ?2').bind(id, ctx.account.id).run();
+  const r = await env.DB.prepare('DELETE FROM drawings WHERE id = ?1 AND account_id = ?2').bind(id, ctx.coll.id).run();
   if (!r.meta.changes) return error(404, 'Drawing not found.');
-  await env.DRAWINGS.delete([originalKey(ctx.account.id, id), previewKey(ctx.account.id, id), rawKey(ctx.account.id, id)]);
+  await env.DRAWINGS.delete([originalKey(ctx.coll.id, id), previewKey(ctx.coll.id, id), rawKey(ctx.coll.id, id)]);
   return json({ ok: true });
 }
 
@@ -304,7 +306,7 @@ export async function replaceImage(request, env, ctx, id) {
   }
   if (orig.width > 12000 || orig.height > 12000) return error(413, 'That picture is too large.');
 
-  const acc = ctx.account.id;
+  const acc = ctx.coll.id;
   if (!(await env.DRAWINGS.head(rawKey(acc, id)))) {
     const current = await env.DRAWINGS.get(originalKey(acc, id));
     if (current) await env.DRAWINGS.put(rawKey(acc, id), await current.arrayBuffer(), { httpMetadata: { contentType: 'image/jpeg' } });
@@ -313,7 +315,7 @@ export async function replaceImage(request, env, ctx, id) {
 }
 
 async function storeImage(env, ctx, id, orig, prev) {
-  const acc = ctx.account.id;
+  const acc = ctx.coll.id;
   const meta = { httpMetadata: { contentType: 'image/jpeg' } };
   await Promise.all([
     env.DRAWINGS.put(originalKey(acc, id), orig.bytes, meta),
@@ -329,7 +331,7 @@ async function storeImage(env, ctx, id, orig, prev) {
 export async function restoreImage(request, env, ctx, id) {
   const d = await getDrawing(env, ctx, id);
   if (!d) return error(404, 'Drawing not found.');
-  const acc = ctx.account.id;
+  const acc = ctx.coll.id;
   const raw = await env.DRAWINGS.get(rawKey(acc, id));
   if (!raw) return error(404, 'There is no earlier version of this picture.');
   let form;
@@ -350,7 +352,7 @@ export async function restoreImage(request, env, ctx, id) {
 
 // Whether a cleaned-up drawing still has its first upload kept.
 export async function hasRaw(env, ctx, id) {
-  return !!(await env.DRAWINGS.head(rawKey(ctx.account.id, id)));
+  return !!(await env.DRAWINGS.head(rawKey(ctx.coll.id, id)));
 }
 
 const fileName = (s) => String(s || 'Untitled').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Untitled';
@@ -358,8 +360,8 @@ const fileName = (s) => String(s || 'Untitled').replace(/[\\/:*?"<>|\u0000-\u001
 export async function serveImage(url, env, ctx, id, size) {
   const d = await getDrawing(env, ctx, id);
   if (!d) return error(404, 'Drawing not found.');
-  const key = size === 'original' ? originalKey(ctx.account.id, id)
-    : size === 'raw' ? rawKey(ctx.account.id, id) : previewKey(ctx.account.id, id);
+  const key = size === 'original' ? originalKey(ctx.coll.id, id)
+    : size === 'raw' ? rawKey(ctx.coll.id, id) : previewKey(ctx.coll.id, id);
   const obj = await env.DRAWINGS.get(key);
   if (!obj) return error(404, 'Picture not found.');
   const headers = new Headers({
@@ -388,7 +390,7 @@ const csvCell = (v) => {
 export async function exportArchive(env, ctx) {
   const { results } = await env.DB.prepare(
     `SELECT ${DRAWING_COLUMNS} ${DRAWING_FROM} WHERE d.account_id = ?1 ORDER BY d.created_at`
-  ).bind(ctx.account.id).all();
+  ).bind(ctx.coll.id).all();
 
   const used = new Set();
   const rows = results.map((d) => {
@@ -407,7 +409,7 @@ export async function exportArchive(env, ctx) {
   const header = ['file', 'name', 'folder', 'event', 'drawn_on', 'added_at', 'width', 'height'];
   const csv = [header.join(','), ...catalogue.map((c) => header.map((h) => csvCell(c[h])).join(','))].join('\r\n');
   const enc = new TextEncoder();
-  const accountId = ctx.account.id;
+  const accountId = ctx.coll.id;
 
   async function* files() {
     yield { name: 'catalogue.csv', data: enc.encode('\ufeff' + csv) };
@@ -457,6 +459,8 @@ export async function deleteAccountData(env, id, email) {
     env.DB.prepare('DELETE FROM sessions WHERE account_id = ?1').bind(id),
     env.DB.prepare('DELETE FROM login_codes WHERE account_id = ?1').bind(id),
     env.DB.prepare('DELETE FROM accounts WHERE id = ?1').bind(id),
+    // Ends family sharing both ways: the people this account shared with, and its own place in a family.
+    env.DB.prepare('DELETE FROM family_members WHERE owner_id = ?1 OR email = ?2').bind(id, email),
   ]);
   await sendEmail(env, {
     to: email,

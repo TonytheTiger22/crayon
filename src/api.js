@@ -7,6 +7,7 @@ import * as cat from './catalogue.js';
 import { adminApi } from './admin.js';
 import { EmailUnavailable } from './email.js';
 import { redeemCoupon } from './coupons.js';
+import * as family from './family.js';
 
 const ID = '([0-9a-f]{32})';
 
@@ -45,6 +46,11 @@ export async function api(request, env, url) {
     if (path === '/api/account' && method === 'DELETE') return await cat.deleteAccount(request, env, ctx);
     if (path === '/api/coupon' && method === 'POST') return await redeemCoupon(request, env, ctx);
     if (path === '/api/export' && method === 'GET') return await cat.exportArchive(env, ctx);
+
+    if (path === '/api/family' && method === 'GET') return await family.listFamily(env, ctx);
+    if (path === '/api/family' && method === 'POST') return await family.invite(request, env, ctx);
+    if (path === '/api/family/remove' && method === 'POST') return await family.removeMember(request, env, ctx);
+    if (path === '/api/family/leave' && method === 'POST') return await family.leave(env, ctx);
 
     if (path === '/api/folders' && method === 'GET') return await cat.listFolders(env, ctx);
     if (path === '/api/folders' && method === 'POST') return await cat.createFolder(request, env, ctx);
