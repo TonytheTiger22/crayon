@@ -140,27 +140,6 @@ function tileSheets(page, plan) {
   return sheets;
 }
 
-// Page counts a booklet of n drawings can have (multiples of 4, cover and back included), and how each fills.
-// slots: pages for drawings; per: most drawings on a page; blanks: empty pages.
-function bookPlans(n, hasMessage) {
-  const fixed = 2 + (hasMessage ? 1 : 0), most = Math.ceil((n + fixed) / 4) * 4;
-  const plans = [];
-  for (let pages = 4; pages <= most; pages += 4) {
-    const slots = pages - fixed;
-    if (slots < 1 || slots * 4 < n) continue;
-    plans.push(slots >= n ? { pages, slots, per: 1, blanks: slots - n } : { pages, slots, per: Math.ceil(n / slots), blanks: 0 });
-  }
-  return plans;
-}
-
-// The chosen page count, or by default the one with fewest blank pages (then the most pages),
-// keeping to at most two drawings a page.
-function bookPlan(n, hasMessage, pages) {
-  const plans = bookPlans(n, hasMessage), roomy = plans.filter((p) => p.per <= 2);
-  return plans.find((p) => p.pages === pages) || (roomy.length ? roomy : plans)
-    .reduce((a, b) => (b.blanks < a.blanks || (b.blanks === a.blanks && b.pages > a.pages) ? b : a));
-}
-
 function bookPages(drawings, o) {
   const p = PAPER[o.paper], booklet = o.format === 'booklet';
   const pw = booklet ? p.h / 2 : p.w, ph = booklet ? p.w : p.h;
@@ -199,34 +178,15 @@ function bookPages(drawings, o) {
     const sub = [d.drawn_on ? fmtDate(d.drawn_on) : '', d.event_name].filter(Boolean).join(' · ');
     return o.captions ? captionLines(d.name, sub, sc, o.lettering) : [];
   };
-  // A booklet with a set page count may put two to four drawings on a page so there are no blank pages.
-  const plan = booklet ? bookPlan(drawings.length, !!message, o.pages) : null;
-  const groups = [];
-  if (plan && plan.per > 1) {
-    const base = Math.floor(drawings.length / plan.slots), extra = drawings.length % plan.slots;
-    for (let i = 0, at = 0; i < plan.slots; i++) { const n = base + (i < extra ? 1 : 0); groups.push(drawings.slice(at, at + n)); at += n; }
-  } else drawings.forEach((d) => groups.push([d]));
-  for (const g of groups) {
-    if (g.length === 1) { pages.push({ w: pw, h: ph, items: pictureBlock(g[0], area, caption(g[0], scale), 5 * scale) }); continue; }
-    // Two wide drawings stack; otherwise a grid of two columns.
-    const cols = g.length === 2 && g.every((d) => d.ar > 0.9) ? 1 : 2, rows = Math.ceil(g.length / cols), gap = 6 * scale;
-    const cw = (area.w - gap * (cols - 1)) / cols, ch = (area.h - gap * (rows - 1)) / rows;
-    const items = [];
-    g.forEach((d, i) => {
-      const r = Math.floor(i / cols), inRow = Math.min(cols, g.length - r * cols);
-      const x = area.x + (area.w - (inRow * cw + (inRow - 1) * gap)) / 2 + (i % cols) * (cw + gap);
-      items.push(...pictureBlock(d, { x, y: area.y + r * (ch + gap), w: cw, h: ch }, caption(d, scale * 0.7), 3 * scale));
-    });
-    pages.push({ w: pw, h: ph, items });
-  }
+  // Then one drawing per page, as many as were picked.
+  for (const d of drawings) pages.push({ w: pw, h: ph, items: pictureBlock(d, area, caption(d, scale), 5 * scale) });
   if (!booklet) return pages;
 
   const back = { w: pw, h: ph, items: [{ kind: 'text', box: { x: m, y: ph - m - 12, w: area.w, h: 10 },
     lines: [{ text: 'Made with Crayons on the Wall', font: 'sans', weight: 400, size: 8, color: SOFT }] }] };
   const blank = () => ({ w: pw, h: ph, items: [] });
-  // Booklets need a multiple of 4 pages: with no message, a blank inside cover first; then blanks before the back.
-  let pad = plan.pages - pages.length - 1;
-  if (pad && !message) { pages.splice(1, 0, blank()); pad--; }
+  // Booklets fold from sheets of 4 pages: any spare pages go blank at the end, before the back cover.
+  const pad = (4 - ((pages.length + 1) % 4)) % 4;
   for (let i = 0; i < pad; i++) pages.push(blank());
   pages.push(back);
   return pages;
@@ -660,7 +620,7 @@ async function showBook(params) {
   const picked = new Set(all.map((d) => d.id));
   const o = {
     paper: usPaper() ? 'letter' : 'a4', format: 'booklet', captions: true, order: 'old', lettering: 'festive', theme: 'none',
-    title: source ? source.name : 'Our drawings', sub: span, cover: null, message: '', pages: null,
+    title: source ? source.name : 'Our drawings', sub: span, cover: null, message: '',
   };
   const chosen = () => all.filter((d) => picked.has(d.id)).sort((a, b) => (key(a) < key(b) ? -1 : 1) * (o.order === 'old' ? 1 : -1));
 
@@ -680,14 +640,8 @@ async function showBook(params) {
       return b;
     }));
 
-  const pagesField = h('div');
   const draw = () => {
     const list = chosen();
-    // Page count choice, for booklets: fewer pages put more drawings on a page instead of leaving blanks.
-    const plans = o.format === 'booklet' && list.length ? bookPlans(list.length, !!o.message.trim()) : [];
-    const plan = plans.length ? bookPlan(list.length, !!o.message.trim(), o.pages) : null;
-    const label = (p) => `${p.pages} pages${p.per > 1 ? ` · up to ${p.per} a page` : p.blanks ? ` · ${p.blanks} blank` : ''}`;
-    pagesField.replaceChildren(...(plans.length > 1 ? [choice('Pages', plans.map((p) => [p.pages, label(p)]), plan.pages, (v) => { o.pages = v; redraw(); })] : []));
     o.coverDrawing = all.find((d) => d.id === o.cover) || list[0];
     coverPicker.querySelectorAll('button').forEach((x) => x.setAttribute('aria-checked', String(!!o.coverDrawing && x.dataset.id === o.coverDrawing.id)));
     const pages = list.length ? bookPages(list, o) : [];
@@ -743,7 +697,6 @@ async function showBook(params) {
           h('textarea', { rows: 4, maxlength: 600, oninput: (e) => { o.message = e.target.value; redraw(); } })),
         choice('Paper', [['a4', 'A4'], ['letter', 'US Letter']], o.paper, (v) => { o.paper = v; redraw(); }),
         choice('Book style', [['booklet', 'Fold-and-staple booklet'], ['full', 'One drawing per page']], o.format, (v) => { o.format = v; redraw(); }),
-        pagesField,
         choice('Lettering', Object.entries(LETTERING).map(([k, l]) => [k, l.label]), o.lettering, (v) => { o.lettering = v; redraw(); }),
         choice('Cover decorations', Object.entries(THEMES).map(([k, t]) => [k, t.label]), o.theme, (v) => { o.theme = v; redraw(); }),
         choice('Order', [['old', 'Oldest first'], ['new', 'Newest first']], o.order, (v) => { o.order = v; redraw(); }),
