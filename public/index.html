@@ -240,6 +240,11 @@ footer a:hover{color:var(--ink)}
 .hc .edge{position:absolute;right:4px;top:3px;bottom:3px;width:26px;transform-origin:right center;transform:rotateY(90deg);background:repeating-linear-gradient(90deg,#f7f2e8 0 1px,#e6dfd0 1px 2px)}
 @media(max-width:860px){.stage .bk{min-height:440px}}
 @media(max-width:520px){.spread{width:88%}.orig{width:30%}.arrow{left:28%}.spread .pr{padding:8%}.spread .pr p{font-size:9.5px;line-height:1.5}.spread .kick{display:none}.hc .face small{display:none}}
+.xmas-art{position:relative;padding:0 8% 14% 0}
+.xmas-art img{display:block;height:auto;background:#fff;box-shadow:0 2px 4px rgba(43,26,63,.08),0 28px 56px -24px rgba(43,26,63,.45)}
+.xmas-art .xp{width:100%;border-radius:4px;transform:rotate(-1.5deg)}
+.xmas-art .xb{position:absolute;right:0;bottom:0;width:34%;border-radius:3px;transform:rotate(4deg)}
+.xtag{display:inline-flex;align-items:center;gap:6px;background:var(--paper);color:var(--coral-d);font-weight:700;font-size:14px;padding:6px 12px;border-radius:99px;margin-bottom:18px;box-shadow:var(--shadow-sm),inset 0 0 0 1px rgba(43,26,63,.06)}
 </style>
 </head>
 <body>
@@ -283,6 +288,22 @@ footer a:hover{color:var(--ink)}
     </div>
   </div>
 </header>
+
+<section class="feat xmas" id="christmas" style="--c:var(--palm);--h:var(--coral)">
+  <div class="wrap">
+    <div class="xmas-art">
+      <img class="xp" src="img/xmas-poster.jpg" width="1400" height="990" loading="lazy" alt="A printed A4 poster of a child's nativity colouring, with 'Merry Christmas, Granny!' in festive lettering and Christmas emojis around the edge">
+      <img class="xb" src="img/xmas-book.jpg" width="636" height="900" loading="lazy" alt="The cover of a home-printed storybook called 'Ava's Christmas', with the nativity drawing and Christmas emojis">
+    </div>
+    <div>
+      <span class="xtag">🎄 Last-minute Christmas gifts</span>
+      <h2>Their drawing, a gift for Granny by tonight</h2>
+      <p>Turn a favourite drawing into a poster, or a whole folder into a little storybook. Print it at home in minutes.</p>
+      <ul class="ticks"><li>Posters in A4, A3 and A2, US Letter and Tabloid, or tiled across home-printer sheets</li><li>Fold-and-staple storybooks with your own message inside</li><li>Festive lettering and Christmas decorations</li></ul>
+      <a class="btn coral go" href="/app/">Make a Christmas gift</a>
+    </div>
+  </div>
+</section>
 
 <div class="how-head wrap" id="how"><h2>How it works</h2><p>From the fridge to forever in three steps.</p></div>
 
