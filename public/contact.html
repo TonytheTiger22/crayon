@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contact us · Crayons on the Wall</title>
+<meta name="description" content="Questions, help, or bespoke prints and gifts made from your child's drawings: get in touch with Crayons on the Wall.">
+<link rel="canonical" href="https://crayonsonthewall.com/contact">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Crayons on the Wall">
+<meta property="og:title" content="Contact us · Crayons on the Wall">
+<meta property="og:description" content="Questions, help, or bespoke prints and gifts made from your child's drawings: get in touch with Crayons on the Wall.">
+<meta property="og:url" content="https://crayonsonthewall.com/contact">
+<meta property="og:image" content="https://crayonsonthewall.com/img/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/fonts/landing.css">
+<link rel="stylesheet" href="/footer.css">
+<link rel="stylesheet" href="/site.css">
+<style>
+.hero{padding-top:clamp(56px,8vw,104px)}
+.hero h1{max-width:12em}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(32px,6vw,88px);margin-top:clamp(40px,5vw,64px);align-items:start}
+.side h2{font-size:24px;letter-spacing:-.02em;margin:0 0 10px}
+.side p{color:var(--ink-2)}
+.side ul{padding-left:20px;color:var(--ink-2);margin:0 0 1em}
+.side li{margin-bottom:6px}
+.card{scroll-margin-top:90px;border-radius:22px;padding:24px 26px;background:var(--c);margin-bottom:16px}
+.card p:last-child{margin:0}
+.card a{color:var(--violet)}
+form{background:var(--paper);border:1px solid var(--line);border-radius:24px;padding:clamp(22px,3vw,34px);box-shadow:0 1px 2px rgba(43,26,63,.06),0 8px 24px -10px rgba(43,26,63,.22)}
+label{display:block;font-weight:600;font-size:15px;margin:0 0 6px}
+.f{margin-bottom:18px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+input,select,textarea{width:100%;font:16px/1.4 Roboto,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line-2);border-radius:12px;padding:12px 14px}
+textarea{min-height:170px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:3px solid var(--coral);outline-offset:1px}
+.hp{position:absolute;left:-9999px}
+.msg{margin:14px 0 0;font-size:15px}
+.msg:empty{display:none}
+.msg.ok{color:var(--green)}.msg.bad{color:var(--coral-d)}
+.small{font-size:14px;color:var(--mute);margin:14px 0 0}
+.small a{color:var(--violet)}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}form{order:-1}}
+@media(max-width:480px){.two{grid-template-columns:1fr}}
+</style>
+<script src="/src.js"></script>
+</head>
+<body>
+<nav><div class="wrap"><a class="brand" href="/"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#c94f6d"/><path d="M27.2 13.4a10 10 0 1 0 0 13.2" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round"/></svg>Crayons on the Wall</a><div class="links"><a class="t" href="/about">About</a><a class="t" href="/#how">How it works</a><a href="/app/">Log in</a><a class="btn sm" href="/app/">Get started</a></div></div></nav>
+<main class="wrap">
+<header class="hero">
+  <h1>Get in touch</h1>
+  <p class="lede">A question, an idea, or something special made from your child's art? Send us a message and a real person will reply, usually within a couple of days.</p>
+</header>
+<div class="grid">
+  <div class="side">
+    <section class="card" id="bespoke" style="--c:var(--sand)">
+      <h2>Bespoke work</h2>
+      <p>Want something made just for you? We can turn your child's drawings into:</p>
+      <ul>
+        <li>a large print or poster for the nursery or hallway</li>
+        <li>a pattern or wallpaper made from their colours and shapes</li>
+        <li>a book of a whole year of drawings</li>
+        <li>a gift for grandparents, a teacher or a birthday</li>
+      </ul>
+      <p>Pick "Bespoke work" in the form, tell us what you have in mind, and we'll come back with what's possible and what it costs.</p>
+    </section>
+    <section class="card" style="--c:var(--aqua)">
+      <h2>Other ways to reach us</h2>
+      <p>Email <a href="mailto:hello@crayonsonthewall.com">hello@crayonsonthewall.com</a>, or message us on <a href="https://www.facebook.com/profile.php?id=61597483696275" rel="noopener" target="_blank">Facebook</a>. Quick answers are in the <a href="/faq">FAQ</a>.</p>
+    </section>
+  </div>
+  <form id="contact" novalidate>
+    <div class="two">
+      <div class="f"><label for="c-name">Your name</label><input id="c-name" name="name" autocomplete="name" maxlength="80" required></div>
+      <div class="f"><label for="c-email">Email</label><input id="c-email" name="email" type="email" autocomplete="email" maxlength="254" required></div>
+    </div>
+    <div class="f"><label for="c-topic">What's it about?</label>
+      <select id="c-topic" name="topic">
+        <option value="question">A question</option>
+        <option value="bespoke">Bespoke work</option>
+        <option value="account">Help with my account</option>
+        <option value="press">Press or partnership</option>
+        <option value="other">Something else</option>
+      </select></div>
+    <div class="f"><label for="c-message">Message</label><textarea id="c-message" name="message" maxlength="4000" required></textarea></div>
+    <div class="hp" aria-hidden="true"><label for="c-company">Company</label><input id="c-company" name="company" tabindex="-1" autocomplete="off"></div>
+    <button class="btn" type="submit">Send message</button>
+    <p class="msg" id="c-msg" role="status" aria-live="polite"></p>
+    <p class="small">We use your details only to reply to you. See our <a href="/privacy">privacy policy</a>.</p>
+  </form>
+</div>
+</main>
+<script src="/contact.js"></script>
+<footer class="foot">
+  <div class="wrap">
+    <div class="cols">
+      <div class="about">
+        <a class="brand" href="/"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#c94f6d"/><path d="M27.2 13.4a10 10 0 1 0 0 13.2" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round"/></svg>Crayons on the Wall</a>
+        <p>A safe home for your children's drawings. Snap them, sort them, share them with family, and print the best ones.</p>
+        <div class="social"><a href="https://www.facebook.com/profile.php?id=61597483696275" rel="noopener" target="_blank" aria-label="Crayons on the Wall on Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.8v3h2.6V21h3.1z"/></svg></a><a href="mailto:hello@crayonsonthewall.com" aria-label="Email us"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg></a></div>
+      </div>
+      <div class="fcol">
+        <h3>Product</h3>
+        <ul><li><a href="/#how">How it works</a></li><li><a href="/#christmas">Posters and storybooks</a></li><li><a href="/#pricing">Pricing</a></li><li><a href="/app/">Log in</a></li></ul>
+      </div>
+      <div class="fcol">
+        <h3>Company</h3>
+        <ul><li><a href="/about">About us</a></li><li><a href="/contact">Contact us</a></li><li><a href="/contact#bespoke">Bespoke work</a></li></ul>
+      </div>
+      <div class="fcol">
+        <h3>Help</h3>
+        <ul><li><a href="/faq">FAQ</a></li><li><a href="/faq#printing">Printing at home</a></li><li><a href="/faq#family">Family sharing</a></li><li><a href="/contact">Ask us anything</a></li></ul>
+      </div>
+      <div class="fcol">
+        <h3>Legal</h3>
+        <ul><li><a href="/privacy">Privacy</a></li><li><a href="/terms">Terms</a></li></ul>
+      </div>
+    </div>
+    <div class="trust">
+      <span><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/></svg>Drawings stored in the EU</span>
+      <span><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M5 12l5 5L20 7"/></svg>No ads, never used to train AI</span>
+      <span><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M5 12l5 5L20 7"/></svg>Download or delete everything, any time</span>
+      <span class="copy">© 2026 Crayons on the Wall</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
