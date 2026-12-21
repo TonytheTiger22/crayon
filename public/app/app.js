@@ -136,7 +136,7 @@ function showSignIn(prefill = '') {
   topnav.hidden = true;
   const err = h('p', { class: 'err', role: 'alert' });
   const email = h('input', { type: 'email', name: 'email', autocomplete: 'email', required: true, value: prefill });
-  const btn = h('button', { class: 'btn', type: 'submit' }, 'Sign in');
+  const btn = h('button', { class: 'btn', type: 'submit' }, 'Continue with email');
   const form = h('form', {
     onsubmit: async (e) => {
       e.preventDefault(); err.textContent = ''; btn.disabled = true;
@@ -151,8 +151,12 @@ function showSignIn(prefill = '') {
   err, btn);
 
   render(h('div', { class: 'narrow card' },
-    h('h1', null, 'Sign in'),
-    h('p', { class: 'muted' }, 'Sign in with your email address. No password needed. New here? Your collection is created the first time you sign in.'),
+    h('h1', null, 'Sign in or create your account'),
+    h('p', { class: 'muted', style: 'margin-top:12px' }, "Your collection is linked to your email address, so there's no password to remember. Pop it in and we'll send you a code. New here? We'll set up your family's collection the moment you sign in."),
+    h('ul', { class: 'perks' },
+      h('li', null, 'Snap and keep every drawing in one private place'),
+      h('li', null, 'Sort by child and age, and share with family'),
+      h('li', null, 'Turn the favourites into storybooks and prints')),
     form,
     h('p', { class: 'muted small-text' }, 'We never ask for details about your children. ', h('a', { href: '/privacy', target: '_blank' }, 'Privacy notice'), '.')));
   email.focus();
