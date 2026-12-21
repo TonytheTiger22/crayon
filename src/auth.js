@@ -10,6 +10,7 @@ import {
   getCookie, cookie, EMAIL_RE, normEmail, readJson, deviceLabel, cleanSource,
 } from './util.js';
 import { sendEmail } from './email.js';
+import { sendWelcome } from './welcome.js';
 
 export const SESSION_COOKIE = '__Host-cotw_s';
 export const LOGIN_COOKIE = '__Host-cotw_l';
@@ -107,7 +108,7 @@ const loginHtml = (link, code) => `<!doctype html><html><body style="margin:0;ba
 </table></td></tr></table></body></html>`;
 
 // Signs in with the one-tap link from the sign-in email.
-export async function verifyLink(request, env) {
+export async function verifyLink(request, env, exec) {
   const d = await readJson(request);
   const token = String((d && d.token) || '');
   if (!/^[0-9a-f]{64}$/.test(token)) return error(400, 'This sign-in link is not valid. Ask for a new one.');
@@ -120,12 +121,14 @@ export async function verifyLink(request, env) {
   await env.DB.prepare('DELETE FROM login_codes WHERE email_hash = ?1').bind(await emailHash(env, row.email)).run();
   let src = null;
   try { src = cleanSource(JSON.parse(row.source || 'null')); } catch { /* no source */ }
-  return startSession(request, env, row.email, {}, src);
+  return startSession(request, env, row.email, {}, src, exec);
 }
 
 // Signs the browser in as this email, creating the account on first sign-in.
 // src (from cleanSource) records where a new account came from; existing accounts keep theirs.
-async function startSession(request, env, email, extra = {}, src = null) {
+// exec is passed only when the email address was proven (code or link): a new account then gets the
+// welcome email, sent after the reply so signing in never waits for it.
+async function startSession(request, env, email, extra = {}, src = null, exec = null) {
   let account = await env.DB.prepare('SELECT id FROM accounts WHERE email = ?1').bind(email).first();
   if (!account) {
     account = { id: newId() };
@@ -133,6 +136,7 @@ async function startSession(request, env, email, extra = {}, src = null) {
       `INSERT INTO accounts (id, email, plan, created_at, source, medium, campaign, content)
        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`
     ).bind(account.id, email, 'free', now(), src && src.source, src && src.medium, src && src.campaign, src && src.content).run();
+    if (exec) exec.waitUntil(sendWelcome(env, email));
   }
 
   const token = newToken();
@@ -178,7 +182,7 @@ export async function requestCode(request, env) {
   return json({ ok: true }, 200, { 'set-cookie': cookie(LOGIN_COOKIE, issued.binding, CODE_MINUTES * 60) });
 }
 
-export async function verifyCode(request, env) {
+export async function verifyCode(request, env, exec) {
   const d = await readJson(request);
   if (!d) return error(400, 'bad request');
   const email = normEmail(d.email);
@@ -186,7 +190,7 @@ export async function verifyCode(request, env) {
   const result = await checkCode(env, request, email, 'login', d.code);
   if (result.error) return error(400, result.error);
 
-  return startSession(request, env, email, {}, cleanSource(d.source));
+  return startSession(request, env, email, {}, cleanSource(d.source), exec);
 }
 
 // Returns {account, session} for a valid session cookie, or null.
