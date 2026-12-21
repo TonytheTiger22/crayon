@@ -18,3 +18,17 @@
 .foot .trust .copy{margin-left:auto}
 @media(max-width:900px){.foot .cols{grid-template-columns:repeat(2,minmax(0,1fr))}.foot .about{grid-column:1/-1}}
 @media(max-width:560px){.foot .trust .copy{margin-left:0;width:100%}}
+/* Social icons in the page header (the footer has them on small screens). */
+nav .soc{display:inline-flex;gap:4px}
+nav .soc a{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;color:var(--mute)}
+nav .soc a:hover{color:var(--ink);background:var(--blush)}
+nav .soc svg{width:19px;height:19px;display:block}
+@media(max-width:860px){nav .soc{display:none}}
+/* Cookie notice (notice.js). */
+.cookie{position:fixed;left:20px;bottom:20px;z-index:20;display:flex;align-items:center;gap:16px;max-width:430px;padding:14px 14px 14px 18px;border-radius:16px;background:var(--paper);border:1px solid var(--line);box-shadow:0 2px 4px rgba(43,26,63,.06),0 18px 40px -16px rgba(43,26,63,.4);font-size:14px;line-height:1.45;color:var(--ink-2)}
+.cookie p{margin:0;flex:1}
+.cookie button{flex:none;min-height:40px;padding:0 16px;border-radius:10px;border:1px solid var(--line-2);background:var(--blush);color:var(--ink);font:600 14px Roboto,system-ui,sans-serif;cursor:pointer}
+.cookie button:hover{border-color:var(--ink)}
+@media(max-width:520px){.cookie{left:12px;right:12px;bottom:12px;max-width:none}}
+/* Narrow phones: the name wraps instead of running into "Log in". */
+@media(max-width:380px){nav .brand{white-space:normal;line-height:1.1;font-size:15px}}
