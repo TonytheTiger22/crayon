@@ -11,7 +11,8 @@ import * as family from './family.js';
 
 const ID = '([0-9a-f]{32})';
 
-export async function api(request, env, url) {
+// exec is the Worker's execution context: work passed to exec.waitUntil finishes after the reply is sent.
+export async function api(request, env, url, exec) {
   const method = request.method;
   const path = url.pathname.replace(/\/+$/, '');
 
@@ -30,8 +31,8 @@ export async function api(request, env, url) {
     if (path.startsWith('/api/admin/')) return await adminApi(request, env, url, path);
 
     if (path === '/api/auth/request' && method === 'POST') return await auth.requestCode(request, env);
-    if (path === '/api/auth/verify' && method === 'POST') return await auth.verifyCode(request, env);
-    if (path === '/api/auth/link' && method === 'POST') return await auth.verifyLink(request, env);
+    if (path === '/api/auth/verify' && method === 'POST') return await auth.verifyCode(request, env, exec);
+    if (path === '/api/auth/link' && method === 'POST') return await auth.verifyLink(request, env, exec);
 
     const ctx = await auth.currentSession(request, env);
     if (!ctx) return error(401, 'Please sign in.');

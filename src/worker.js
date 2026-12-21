@@ -93,7 +93,7 @@ export default {
       });
     }
     if (url.pathname === '/api/contact') return contact(request, env);
-    if (url.pathname.startsWith('/api/')) return api(request, env, url);
+    if (url.pathname.startsWith('/api/')) return api(request, env, url, ctx);
     return env.ASSETS.fetch(request);
   },
 
