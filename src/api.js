@@ -49,6 +49,7 @@ export async function api(request, env, url) {
 
     if (path === '/api/family' && method === 'GET') return await family.listFamily(env, ctx);
     if (path === '/api/family' && method === 'POST') return await family.invite(request, env, ctx);
+    if (path === '/api/family/resend' && method === 'POST') return await family.resend(request, env, ctx);
     if (path === '/api/family/remove' && method === 'POST') return await family.removeMember(request, env, ctx);
     if (path === '/api/family/leave' && method === 'POST') return await family.leave(env, ctx);
 

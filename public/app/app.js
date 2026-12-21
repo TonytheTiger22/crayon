@@ -33,12 +33,12 @@ function render(...nodes) {
 }
 
 let toastTimer;
-function toast(msg) {
+function toast(msg, ms = 3000) {
   const t = document.getElementById('toast');
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+  toastTimer = setTimeout(() => t.classList.remove('show'), ms);
 }
 
 class ApiError extends Error {
@@ -789,6 +789,13 @@ async function showSearch(params) {
 
 // ---------- settings ----------
 
+// Says whether the invite email went out. If not, the invite still works: they sign in with that email.
+function inviteToast(addr, r) {
+  toast(r.email_sent === false
+    ? `Added ${addr}, but the email couldn't be sent. Ask them to sign in at crayonsonthewall.com/app with ${addr}.`
+    : `Invite sent to ${addr}. If it isn't in their inbox, ask them to check spam.`, 8000);
+}
+
 // Family sharing: the owner invites people by email; they sign in with that email and share the collection.
 async function familySection() {
   const fam = await api('/api/family');
@@ -807,10 +814,20 @@ async function familySection() {
   const list = h('ul', { class: 'list' }, fam.members.map((m) => h('li', null,
     h('span', null, h('b', null, m.email), h('br'),
       h('span', { class: 'muted small-text' }, m.joined ? `Invited ${fmtDate(m.invited_at)}` : `Invited ${fmtDate(m.invited_at)}, not signed in yet`)),
-    confirmButton('Remove', 'Tap again to remove', async () => {
-      await api('/api/family/remove', { method: 'POST', body: { email: m.email } });
-      toast(`Stopped sharing with ${m.email}.`); showSettings();
-    }, 'btn ghost small'))));
+    h('span', { class: 'row' },
+      m.joined ? null : h('button', {
+        class: 'btn ghost small', type: 'button',
+        onclick: async (e) => {
+          e.target.disabled = true;
+          try { inviteToast(m.email, await api('/api/family/resend', { method: 'POST', body: { email: m.email } })); }
+          catch (x) { toast(x.message); }
+          e.target.disabled = false;
+        },
+      }, 'Resend'),
+      confirmButton('Remove', 'Tap again to remove', async () => {
+        await api('/api/family/remove', { method: 'POST', body: { email: m.email } });
+        toast(`Stopped sharing with ${m.email}.`); showSettings();
+      }, 'btn ghost small')))));
 
   const email = h('input', { type: 'email', autocomplete: 'off', 'aria-label': 'Their email address', placeholder: 'Their email address', required: true });
   const err = h('p', { class: 'err', role: 'alert' });
@@ -819,8 +836,8 @@ async function familySection() {
     onsubmit: async (e) => {
       e.preventDefault(); err.textContent = '';
       try {
-        await api('/api/family', { method: 'POST', body: { email: email.value } });
-        toast(`Invite sent to ${email.value.trim().toLowerCase()}.`); showSettings();
+        const r = await api('/api/family', { method: 'POST', body: { email: email.value } });
+        await showSettings(); inviteToast(email.value.trim().toLowerCase(), r);
       } catch (x) { err.textContent = x.message; }
     },
   }, h('div', { class: 'row' }, email, h('button', { class: 'btn small', type: 'submit' }, 'Invite')), err);
