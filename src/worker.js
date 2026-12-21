@@ -1,8 +1,10 @@
 // Cloudflare Worker: serves the static site from ./public, handles
-// POST /api/join (waitlist sign-ups, D1 database WAITLIST), and runs the archive API
+// POST /api/join (waitlist sign-ups, D1 database WAITLIST), POST /api/contact (contact form,
+// src/contact.js), and runs the archive API
 // under /api/* (src/api.js) for the dashboard at /app/.
 
 import { api } from './api.js';
+import { contact } from './contact.js';
 import { ensureSchema } from './db.js';
 import { cleanup } from './auth.js';
 import { countVisit, cleanupVisits, countryStats } from './visits.js';
@@ -90,6 +92,7 @@ export default {
         headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600' },
       });
     }
+    if (url.pathname === '/api/contact') return contact(request, env);
     if (url.pathname.startsWith('/api/')) return api(request, env, url);
     return env.ASSETS.fetch(request);
   },
