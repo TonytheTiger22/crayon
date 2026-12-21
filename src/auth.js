@@ -7,7 +7,7 @@
 
 import {
   json, error, now, addDays, addMinutes, newId, newToken, sha256, hmac, safeEqual,
-  getCookie, cookie, EMAIL_RE, normEmail, readJson, deviceLabel,
+  getCookie, cookie, EMAIL_RE, normEmail, readJson, deviceLabel, cleanSource,
 } from './util.js';
 import { sendEmail } from './email.js';
 
@@ -112,22 +112,27 @@ export async function verifyLink(request, env) {
   const token = String((d && d.token) || '');
   if (!/^[0-9a-f]{64}$/.test(token)) return error(400, 'This sign-in link is not valid. Ask for a new one.');
   if (!(await ipAllowed(request, env))) return error(429, 'Too many tries. Please wait a minute.');
-  const row = await env.DB.prepare('SELECT email, expires_at FROM login_links WHERE token_hash = ?1')
+  const row = await env.DB.prepare('SELECT email, expires_at, source FROM login_links WHERE token_hash = ?1')
     .bind(await sha256(token)).first();
   if (!row) return error(400, 'This sign-in link was already used or is not valid. Ask for a new one.');
   await env.DB.prepare('DELETE FROM login_links WHERE email = ?1').bind(row.email).run();
   if (row.expires_at < now()) return error(400, 'This sign-in link has expired. Ask for a new one.');
   await env.DB.prepare('DELETE FROM login_codes WHERE email_hash = ?1').bind(await emailHash(env, row.email)).run();
-  return startSession(request, env, row.email);
+  let src = null;
+  try { src = cleanSource(JSON.parse(row.source || 'null')); } catch { /* no source */ }
+  return startSession(request, env, row.email, {}, src);
 }
 
 // Signs the browser in as this email, creating the account on first sign-in.
-async function startSession(request, env, email, extra = {}) {
+// src (from cleanSource) records where a new account came from; existing accounts keep theirs.
+async function startSession(request, env, email, extra = {}, src = null) {
   let account = await env.DB.prepare('SELECT id FROM accounts WHERE email = ?1').bind(email).first();
   if (!account) {
     account = { id: newId() };
-    await env.DB.prepare('INSERT INTO accounts (id, email, plan, created_at) VALUES (?1, ?2, ?3, ?4)')
-      .bind(account.id, email, 'free', now()).run();
+    await env.DB.prepare(
+      `INSERT INTO accounts (id, email, plan, created_at, source, medium, campaign, content)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`
+    ).bind(account.id, email, 'free', now(), src && src.source, src && src.medium, src && src.campaign, src && src.content).run();
   }
 
   const token = newToken();
@@ -152,15 +157,17 @@ export async function requestCode(request, env) {
   const email = normEmail(d.email);
   if (!EMAIL_RE.test(email)) return error(400, 'Please enter a valid email address.');
   if (!(await ipAllowed(request, env))) return error(429, 'Too many tries. Please wait a minute.');
-  if (!codesOn(env)) return startSession(request, env, email, { signed_in: true });
+  const src = cleanSource(d.source);
+  if (!codesOn(env)) return startSession(request, env, email, { signed_in: true }, src);
 
   const issued = await issueCode(env, { email, purpose: 'login' });
   if (issued.limited) return error(429, 'We sent a few codes already. Please wait 15 minutes, or use the newest code.');
   // A one-tap sign-in link as well as the code. It works in any browser, once, for the same 10 minutes.
   // The token sits after "#", so it never reaches server logs; the page posts it to /api/auth/link.
   const token = newToken();
-  await env.DB.prepare('INSERT INTO login_links (token_hash, email, expires_at) VALUES (?1, ?2, ?3)')
-    .bind(await sha256(token), email, addMinutes(CODE_MINUTES)).run();
+  // The source goes with the link, so it counts even when the email opens in another browser.
+  await env.DB.prepare('INSERT INTO login_links (token_hash, email, expires_at, source) VALUES (?1, ?2, ?3, ?4)')
+    .bind(await sha256(token), email, addMinutes(CODE_MINUTES), src ? JSON.stringify(src) : null).run();
   const link = `${new URL(request.url).origin}/app/#/link/${token}`;
   await sendEmail(env, {
     to: email,
@@ -179,7 +186,7 @@ export async function verifyCode(request, env) {
   const result = await checkCode(env, request, email, 'login', d.code);
   if (result.error) return error(400, result.error);
 
-  return startSession(request, env, email);
+  return startSession(request, env, email, {}, cleanSource(d.source));
 }
 
 // Returns {account, session} for a valid session cookie, or null.

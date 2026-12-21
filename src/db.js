@@ -113,6 +113,15 @@ export const STATEMENTS = [
     visitors INTEGER NOT NULL DEFAULT 0,
     views INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (day, country))`,
+  // Visitors who arrived from an ad or a tagged link (utm_source, or Facebook's fbclid).
+  `CREATE TABLE IF NOT EXISTS visits_source (
+    day TEXT NOT NULL,
+    source TEXT NOT NULL,
+    campaign TEXT NOT NULL DEFAULT '',
+    content TEXT NOT NULL DEFAULT '',
+    visitors INTEGER NOT NULL DEFAULT 0,
+    views INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, source, campaign, content))`,
 ];
 
 // A setting saved from the admin page wins over the value in wrangler.jsonc.
@@ -129,5 +138,10 @@ export async function ensureSchema(db) {
   await db.batch(STATEMENTS.map((s) => db.prepare(s)));
   // Columns added after the first release of a table.
   await db.prepare('ALTER TABLE accounts ADD COLUMN plan_until TEXT').run().catch(() => {});
+  // Where the account came from (UTM tags or referring site), set once when it is created.
+  for (const col of ['source', 'medium', 'campaign', 'content']) {
+    await db.prepare(`ALTER TABLE accounts ADD COLUMN ${col} TEXT`).run().catch(() => {});
+  }
+  await db.prepare('ALTER TABLE login_links ADD COLUMN source TEXT').run().catch(() => {});
   ready = true;
 }

@@ -75,3 +75,12 @@ export function deviceLabel(ua = '') {
     : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : 'unknown device';
   return `${browser} on ${os}`;
 }
+
+// Where a new account came from: the ad's UTM tags, or the site that linked here.
+// The page sends {source, medium, campaign, content}; each is cut to a short, safe label.
+const tag = (v) => String(v || '').toLowerCase().trim().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || null;
+export function cleanSource(s) {
+  if (!s || typeof s !== 'object') return null;
+  const out = { source: tag(s.source), medium: tag(s.medium), campaign: tag(s.campaign), content: tag(s.content) };
+  return out.source ? out : null;
+}

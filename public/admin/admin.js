@@ -158,6 +158,23 @@ function showPasswordLogin(message) {
 
 // ---------- overview ----------
 
+// "facebook · christmas-gifts · ad-a", or "Direct / unknown" when nothing was recorded.
+const srcLabel = (a) => [a.source, a.campaign, a.content].filter(Boolean).join(' · ') || 'Direct / unknown';
+
+function sourcesTable(rows) {
+  if (!rows.length) return h('p', { class: 'muted' }, 'No sign-ups or tagged visits in the last 30 days.');
+  return h('table', { class: 'visits' },
+    h('thead', null, h('tr', null, h('th', null, 'Source'), h('th', null, 'Campaign'), h('th', null, 'Ad'),
+      h('th', { class: 'num' }, 'Visitors'), h('th', { class: 'num' }, 'Sign-ups'), h('th', { class: 'num' }, 'Sign-up rate'))),
+    h('tbody', null, rows.map((r) => h('tr', null,
+      h('td', null, r.source || 'Direct / unknown'),
+      h('td', null, r.campaign || '–'),
+      h('td', null, r.content || '–'),
+      h('td', { class: 'num' }, r.visitors || '–'),
+      h('td', { class: 'num' }, r.signups),
+      h('td', { class: 'num' }, r.visitors ? `${Math.round((r.signups / r.visitors) * 1000) / 10}%` : '–')))));
+}
+
 async function showOverview() {
   const s = await api('/api/admin/stats');
   const stat = (n, label) => h('div', { class: 'stat' }, h('b', null, n ?? '–'), h('span', null, label));
@@ -182,12 +199,17 @@ async function showOverview() {
       stat(fmtBytes(s.storage_bytes), 'storage used'),
       stat(s.at_free_limit, 'free accounts at the 20-drawing limit')),
 
+    h('h2', null, 'Sign-ups by source'),
+    sourcesTable(s.sources || []),
+    h('p', { class: 'muted small-text' }, 'Last 30 days. Source, campaign and ad come from the utm_source, utm_campaign and utm_content tags on the ad link (Facebook’s fbclid counts as facebook). Visitors are only counted for tagged links; untagged sign-ups show the site that linked to us, or Direct / unknown.'),
+
     h('h2', null, 'Latest sign-ups'),
     (s.signups || []).length
       ? h('table', { class: 'visits' },
-          h('thead', null, h('tr', null, h('th', null, 'Email'), h('th', null, 'Signed up'))),
+          h('thead', null, h('tr', null, h('th', null, 'Email'), h('th', null, 'Source'), h('th', null, 'Signed up'))),
           h('tbody', null, s.signups.map((a) => h('tr', null,
             h('td', null, a.email),
+            h('td', null, srcLabel(a)),
             h('td', null, new Date(a.created_at).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }))))))
       : h('p', { class: 'muted' }, 'No sign-ups yet.'),
     h('p', { class: 'muted small-text' }, h('a', { href: '#/accounts' }, 'All accounts →')),
@@ -245,6 +267,7 @@ async function showAccounts(params) {
       h('td', { class: 'num' }, a.folders),
       h('td', { class: 'num' }, fmtBytes(a.bytes)),
       h('td', null, fmtDate(a.created_at)),
+      h('td', null, srcLabel(a)),
       h('td', null, a.last_seen_at ? fmtDate(a.last_seen_at) : '–'),
       h('td', null, h('div', { class: 'row' },
         h('button', {
@@ -262,7 +285,7 @@ async function showAccounts(params) {
     accounts.length ? h('div', { class: 'tablewrap' }, h('table', null,
       h('thead', null, h('tr', null,
         h('th', null, 'Email'), h('th', null, 'Plan'), h('th', { class: 'num' }, 'Drawings'), h('th', { class: 'num' }, 'Folders'),
-        h('th', { class: 'num' }, 'Storage'), h('th', null, 'Joined'), h('th', null, 'Last active'), h('th', null, ''))),
+        h('th', { class: 'num' }, 'Storage'), h('th', null, 'Joined'), h('th', null, 'Source'), h('th', null, 'Last active'), h('th', null, ''))),
       h('tbody', null, rows))) : h('p', { class: 'empty' }, 'No accounts yet.'),
     h('p', { class: 'muted small-text', style: 'margin-top:12px' },
       'Plans: free keeps 20 drawings; archive and family are unlimited. Until payments exist, setting a paid plan here gives it for free.'));
@@ -271,7 +294,7 @@ async function showAccounts(params) {
 function deleteDialog(a, tr) {
   const input = h('input', { type: 'email', placeholder: a.email, 'aria-label': 'Type the email address to confirm', autocomplete: 'off' });
   const err = h('p', { class: 'err', role: 'alert' });
-  const cell = h('td', { colspan: 8 },
+  const cell = h('td', { colspan: 9 },
     h('form', {
       class: 'card', style: 'margin:4px 0',
       onsubmit: async (e) => {

@@ -127,6 +127,11 @@ async function refreshMe() { me = await api('/api/me'); return me; }
 
 // ---------- sign in ----------
 
+// The ad or website that brought this visitor (set by /src.js), so a new account is credited to it.
+function signupSource() {
+  try { return JSON.parse(sessionStorage.getItem('cotw_src') || 'null') || undefined; } catch { return undefined; }
+}
+
 function showSignIn(prefill = '') {
   topnav.hidden = true;
   const err = h('p', { class: 'err', role: 'alert' });
@@ -136,7 +141,7 @@ function showSignIn(prefill = '') {
     onsubmit: async (e) => {
       e.preventDefault(); err.textContent = ''; btn.disabled = true;
       try {
-        const r = await api('/api/auth/request', { method: 'POST', body: { email: email.value } });
+        const r = await api('/api/auth/request', { method: 'POST', body: { email: email.value, source: signupSource() } });
         if (r.signed_in) { await refreshMe(); location.hash = '#/'; route(); }
         else showCode(email.value.trim().toLowerCase());
       } catch (x) { err.textContent = x.message; btn.disabled = false; }
@@ -161,7 +166,7 @@ function showCode(email) {
     onsubmit: async (e) => {
       e.preventDefault(); err.textContent = ''; btn.disabled = true;
       try {
-        await api('/api/auth/verify', { method: 'POST', body: { email, code: code.value } });
+        await api('/api/auth/verify', { method: 'POST', body: { email, code: code.value, source: signupSource() } });
         await start();
       } catch (x) { err.textContent = x.message; btn.disabled = false; code.select(); }
     },
@@ -181,7 +186,7 @@ function showCode(email) {
       h('button', {
         class: 'btn link', type: 'button', onclick: async (e) => {
           e.target.disabled = true;
-          try { await api('/api/auth/request', { method: 'POST', body: { email } }); toast('New code sent.'); }
+          try { await api('/api/auth/request', { method: 'POST', body: { email, source: signupSource() } }); toast('New code sent.'); }
           catch (x) { toast(x.message); }
           setTimeout(() => { e.target.disabled = false; }, 30000);
         },
