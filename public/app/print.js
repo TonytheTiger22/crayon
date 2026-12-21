@@ -15,7 +15,13 @@ const PAPER = {
 };
 const usPaper = () => /-(US|CA|MX|PH)$/i.test(navigator.language || '');
 const INK = '#2b1a3f', SOFT = '#6b5a80';
-const FONTS = { serif: 'Fraunces, Georgia, serif', sans: '"DM Sans", system-ui, sans-serif' };
+const FONTS = { serif: 'Fraunces, Georgia, serif', sans: '"DM Sans", system-ui, sans-serif',
+  emoji: '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif' };
+const THEMES = {
+  none: { label: 'None', emoji: [], color: INK },
+  xmas: { label: '🎄 Christmas', emoji: ['🎄', '⭐', '🎁', '🎅', '🔔', '❄️'], color: '#b8344f' },
+  snow: { label: '❄️ Snowy', emoji: ['❄️', '⛄', '✨'], color: '#3b5ba8' },
+};
 
 // ---------- layout: pages are { w, h, items } in millimetres, origin top left ----------
 // items: image { d, box, fit: 'contain'|'cover' } · text { box, lines } · line { x1, y1, x2, y2, width, color }
@@ -53,16 +59,46 @@ function posterPage(d, o) {
   let w = Math.min(p.w, p.h), hh = Math.max(p.w, p.h);
   if (o.orient === 'landscape' || (o.orient === 'auto' && d.ar > 1.05)) [w, hh] = [hh, w];
   const scale = Math.min(w, hh) / 210;
+  const theme = THEMES[o.theme] || THEMES.none;
   const lines = o.caption ? captionLines(o.title.trim(), o.sub.trim(), scale) : [];
+  const head = (o.heading || '').trim() ? [{ text: o.heading.trim(), font: 'serif', weight: 600, size: 30 * scale, color: theme.color }] : [];
+  const headH = head.length ? textHeight(head) : 0;
+  let items;
   if (o.fit === 'cover') {
-    const capH = lines.length ? textHeight(lines) : 0, pad = capH ? 7 * scale : 0;
-    const box = { x: 0, y: 0, w, h: hh - (capH ? capH + 2 * pad : 0) };
-    const items = [{ kind: 'image', d, box, fit: 'cover' }];
-    if (capH) items.push({ kind: 'text', box: { x: 12 * scale, y: box.h + pad, w: w - 24 * scale, h: capH }, lines });
-    return { w, h: hh, items };
+    const capH = lines.length ? textHeight(lines) : 0, pad = capH ? 7 * scale : 0, hpad = headH ? 6 * scale : 0;
+    const top = headH ? headH + 2 * hpad : 0;
+    const box = { x: 0, y: top, w, h: hh - top - (capH ? capH + 2 * pad : 0) };
+    items = [{ kind: 'image', d, box, fit: 'cover' }];
+    if (headH) items.push({ kind: 'text', box: { x: 12 * scale, y: hpad, w: w - 24 * scale, h: headH }, lines: head });
+    if (capH) items.push({ kind: 'text', box: { x: 12 * scale, y: box.y + box.h + pad, w: w - 24 * scale, h: capH }, lines });
+  } else {
+    const m = Math.max(theme.emoji.length ? 18 : 12, Math.min(w, hh) * (theme.emoji.length ? 0.09 : 0.07));
+    const gap = headH ? 5 * scale : 0;
+    items = pictureBlock(d, { x: m, y: m + headH + gap, w: w - 2 * m, h: hh - 2 * m - headH - gap }, lines, 5 * scale);
+    if (headH) items.unshift({ kind: 'text', box: { x: m, y: items[0].box.y - gap - headH, w: w - 2 * m, h: headH }, lines: head });
   }
-  const m = Math.max(12, Math.min(w, hh) * 0.07);
-  return { w, h: hh, items: pictureBlock(d, { x: m, y: m, w: w - 2 * m, h: hh - 2 * m }, lines, 5 * scale) };
+  items.push(...decorations(w, hh, theme, scale, o.fit === 'cover' ? { top: !headH, bottom: !lines.length } : {}));
+  return { w, h: hh, items };
+}
+
+// Seasonal emojis spaced around the edge of the page, inside what home printers can print.
+function decorations(w, hh, theme, scale, { top = true, bottom = true } = {}) {
+  if (!theme.emoji.length) return [];
+  const size = 11 * scale, inset = 4 + size / 2, step = size * 2.1; // size in mm
+  const spots = [];
+  const along = (x1, y1, x2, y2) => {
+    const len = Math.hypot(x2 - x1, y2 - y1), n = Math.max(1, Math.round(len / step));
+    for (let i = 0; i < n; i++) spots.push([x1 + (x2 - x1) * (i / n), y1 + (y2 - y1) * (i / n)]);
+  };
+  // On "Fill the page", rows where a text band sits are left out so emojis don't cover the words.
+  if (top) along(inset, inset, w - inset, inset);
+  along(w - inset, inset, w - inset, hh - inset);
+  if (bottom) along(w - inset, hh - inset, inset, hh - inset);
+  along(inset, hh - inset, inset, inset);
+  if (!top) spots.push([inset, inset]);
+  if (!bottom) spots.push([w - inset, hh - inset]);
+  return spots.map(([x, y], i) => ({ kind: 'text', box: { x: x - size / 2, y: y - size / 2, w: size, h: size },
+    lines: [{ text: theme.emoji[i % theme.emoji.length], font: 'emoji', weight: 400, size: size * 72 / 25.4 / 1.35, color: '#000' }] }));
 }
 
 // Splits a big page across home-printer sheets, with cut marks to trim and tape them together.
@@ -305,16 +341,20 @@ async function textImage(item) {
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(item.box.w * k)); c.height = Math.max(1, Math.round(item.box.h * k));
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  const clear = typeof CompressionStream !== 'undefined';
+  if (!clear) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }
   drawText(ctx, item, k, item.box.x, item.box.y);
-  if (typeof CompressionStream === 'undefined') {
+  if (!clear) {
     const jpg = new Uint8Array(await (await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.95))).arrayBuffer());
     return { w: c.width, h: c.height, filter: 'DCTDecode', bytes: jpg };
   }
   const rgba = ctx.getImageData(0, 0, c.width, c.height).data;
-  const rgb = new Uint8Array((rgba.length / 4) * 3);
-  for (let i = 0, j = 0; i < rgba.length; i += 4, j += 3) { rgb[j] = rgba[i]; rgb[j + 1] = rgba[i + 1]; rgb[j + 2] = rgba[i + 2]; }
-  return { w: c.width, h: c.height, filter: 'FlateDecode', bytes: await deflate(rgb) };
+  // Colour and transparency go in separately (PDF soft mask), so text can sit over a picture.
+  const rgb = new Uint8Array((rgba.length / 4) * 3), alpha = new Uint8Array(rgba.length / 4);
+  for (let i = 0, j = 0, a = 0; i < rgba.length; i += 4, j += 3, a++) {
+    rgb[j] = rgba[i]; rgb[j + 1] = rgba[i + 1]; rgb[j + 2] = rgba[i + 2]; alpha[a] = rgba[i + 3];
+  }
+  return { w: c.width, h: c.height, filter: 'FlateDecode', bytes: await deflate(rgb), alpha: await deflate(alpha) };
 }
 
 const num = (n) => String(Math.round(n * 1000) / 1000);
@@ -356,7 +396,8 @@ async function buildPdf(sheets, title, { duplex = false, progress = () => {} } =
   progress('Setting the text…');
   for (const it of texts.keys()) {
     const t = await textImage(it);
-    const id = add(`<< /Type /XObject /Subtype /Image /Width ${t.w} /Height ${t.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /${t.filter} /Length ${t.bytes.length} >>`, t.bytes);
+    const mask = t.alpha ? add(`<< /Type /XObject /Subtype /Image /Width ${t.w} /Height ${t.h} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${t.alpha.length} >>`, t.alpha) : 0;
+    const id = add(`<< /Type /XObject /Subtype /Image /Width ${t.w} /Height ${t.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /${t.filter}${mask ? ` /SMask ${mask} 0 R` : ''} /Length ${t.bytes.length} >>`, t.bytes);
     texts.set(it, `T${xobj.length}`); xobj.push(`/T${xobj.length} ${id} 0 R`);
   }
   const resId = add(`<< /XObject << ${xobj.join(' ')} >> >>`);
@@ -456,9 +497,11 @@ async function showPoster(id) {
   const images = await loadPreviews([d]);
   const o = {
     size: usPaper() ? 'letter' : 'a4', orient: 'auto', fit: 'contain', caption: false, print: 'single',
+    heading: '', theme: 'none',
     title: d.name, sub: [d.drawn_on ? fmtDate(d.drawn_on) : '', d.event_name].filter(Boolean).join(' · '),
   };
 
+  const headingInput = h('input', { maxlength: 60, placeholder: 'Merry Christmas, Granny!', oninput: (e) => { o.heading = e.target.value; redraw(); } });
   const stage = h('div', { class: 'print-stage' });
   const info = h('p', { class: 'muted small-text' });
   const printBox = h('div');
@@ -521,6 +564,10 @@ async function showPoster(id) {
         printBox,
         choice('Orientation', [['auto', 'Automatic'], ['portrait', 'Portrait'], ['landscape', 'Landscape']], o.orient, (v) => { o.orient = v; redraw(); }),
         choice('Picture', [['contain', 'Whole drawing, white border'], ['cover', 'Fill the page']], o.fit, (v) => { o.fit = v; redraw(); }),
+        h('label', null, 'Text at the top', h('span', { class: 'hint' }, 'Optional. A greeting or a name.'), headingInput),
+        h('ul', { class: 'chips', 'aria-label': 'Quick greetings' }, ['Merry Christmas!', 'Happy Holidays', 'Season’s Greetings', 'Happy New Year'].map((t) =>
+          h('li', null, h('button', { type: 'button', class: 'chip', onclick: () => { headingInput.value = t; o.heading = t; redraw(); } }, t)))),
+        choice('Decorations', Object.entries(THEMES).map(([k, t]) => [k, t.label]), o.theme, (v) => { o.theme = v; redraw(); }),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', onchange: (e) => { o.caption = e.target.checked; capFields.hidden = !o.caption; redraw(); } }), 'Add a caption underneath'),
         capFields,
         download,
