@@ -5,7 +5,7 @@
 import { api } from './api.js';
 import { ensureSchema } from './db.js';
 import { cleanup } from './auth.js';
-import { countVisit, cleanupVisits } from './visits.js';
+import { countVisit, cleanupVisits, countryStats } from './visits.js';
 
 const ROLES = ['Parent', 'Grandparent', 'Other relative or friend', 'Teacher or carer'];
 const INTERESTS = ['whatsapp', 'books', 'gifts'];
@@ -72,6 +72,23 @@ export default {
     // The visitor's country, so the landing page can show local prices.
     if (url.pathname === '/api/geo') {
       return json({ country: (request.cf && request.cf.country) || null });
+    }
+    // Countries visitors came from in the last year, for the homepage globe. Only each
+    // country's share of visitors (percent) is public, never visitor counts.
+    if (url.pathname === '/api/globe') {
+      let glow = {};
+      try {
+        if (env.DB) {
+          await ensureSchema(env.DB);
+          const rows = (await countryStats(env, 365)).filter((r) => r.visitors > 0);
+          const total = rows.reduce((t, r) => t + r.visitors, 0) || 1;
+          const pct = (v) => { const p = (v / total) * 100; return p >= 1 ? Math.round(p) : Math.max(0.1, Math.round(p * 10) / 10); };
+          glow = Object.fromEntries(rows.map((r) => [r.country, pct(r.visitors)]));
+        }
+      } catch { /* no visits yet */ }
+      return new Response(JSON.stringify({ countries: glow }), {
+        headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600' },
+      });
     }
     if (url.pathname.startsWith('/api/')) return api(request, env, url);
     return env.ASSETS.fetch(request);
