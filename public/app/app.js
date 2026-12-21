@@ -76,7 +76,7 @@ async function api(path, { method = 'GET', body, form } = {}) {
   else if (body !== undefined) { opts.body = JSON.stringify(body); opts.headers['content-type'] = 'application/json'; }
   const res = await fetchWithin(path, opts, form ? 300000 : 20000);
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401 && !path.startsWith('/api/auth/')) { me = null; showSignIn(); throw new ApiError(401, data); }
+  if (res.status === 401 && !path.startsWith('/api/auth/')) { me = null; showSignIn(inviteEmail()); throw new ApiError(401, data); }
   if (!res.ok) throw new ApiError(res.status, data);
   return data;
 }
@@ -130,6 +130,11 @@ async function refreshMe() { me = await api('/api/me'); return me; }
 // The ad or website that brought this visitor (set by /src.js), so a new account is credited to it.
 function signupSource() {
   try { return JSON.parse(sessionStorage.getItem('cotw_src') || 'null') || undefined; } catch { return undefined; }
+}
+
+// A family invite links to /app/?email=..., so the invited address is already filled in.
+function inviteEmail() {
+  return new URLSearchParams(location.search).get('email') || '';
 }
 
 function showSignIn(prefill = '') {
@@ -233,7 +238,8 @@ async function showHome() {
     newFolderCard((f) => { location.hash = `#/folder/${f.id}`; }));
 
   render(
-    h('h1', null, 'Your collection'),
+    h('h1', null, me.shared_by ? 'Family collection' : 'Your collection'),
+    me.shared_by ? h('p', { class: 'muted small-text' }, `Shared with you by ${me.shared_by}.`) : null,
     h('a', { class: 'add-hero', href: '#/add' },
       h('span', { class: 'add-plus', 'aria-hidden': 'true' }, '+'),
       h('b', null, 'Add photos'),
@@ -783,6 +789,49 @@ async function showSearch(params) {
 
 // ---------- settings ----------
 
+// Family sharing: the owner invites people by email; they sign in with that email and share the collection.
+async function familySection() {
+  const fam = await api('/api/family');
+  const box = h('section', { class: 'block card' }, h('h2', { style: 'margin-top:0' }, 'Family sharing'));
+
+  if (me.shared_by) {
+    box.append(
+      h('p', null, h('b', null, me.shared_by), ' shared this collection with you. You can see every drawing and add your own.'),
+      h('div', { class: 'row' }, confirmButton('Leave this collection', 'Tap again to leave', async () => {
+        await api('/api/family/leave', { method: 'POST' });
+        toast('You left the shared collection.'); await refreshMe(); location.hash = '#/';
+      }, 'btn ghost small')));
+    return box;
+  }
+
+  const list = h('ul', { class: 'list' }, fam.members.map((m) => h('li', null,
+    h('span', null, h('b', null, m.email), h('br'),
+      h('span', { class: 'muted small-text' }, m.joined ? `Invited ${fmtDate(m.invited_at)}` : `Invited ${fmtDate(m.invited_at)}, not signed in yet`)),
+    confirmButton('Remove', 'Tap again to remove', async () => {
+      await api('/api/family/remove', { method: 'POST', body: { email: m.email } });
+      toast(`Stopped sharing with ${m.email}.`); showSettings();
+    }, 'btn ghost small'))));
+
+  const email = h('input', { type: 'email', autocomplete: 'off', 'aria-label': 'Their email address', placeholder: 'Their email address', required: true });
+  const err = h('p', { class: 'err', role: 'alert' });
+  const form = h('form', {
+    style: 'margin-top:12px',
+    onsubmit: async (e) => {
+      e.preventDefault(); err.textContent = '';
+      try {
+        await api('/api/family', { method: 'POST', body: { email: email.value } });
+        toast(`Invite sent to ${email.value.trim().toLowerCase()}.`); showSettings();
+      } catch (x) { err.textContent = x.message; }
+    },
+  }, h('div', { class: 'row' }, email, h('button', { class: 'btn small', type: 'submit' }, 'Invite')), err);
+
+  box.append(
+    h('p', null, 'Share your collection with your partner or family. They sign in with their own email and can see every drawing and add new ones.'),
+    fam.members.length ? list : null,
+    fam.members.length < fam.max ? form : h('p', { class: 'muted small-text' }, `You can share with up to ${fam.max} people.`));
+  return box;
+}
+
 const planName = (p) => ({ free: 'Free plan', archive: 'Archive plan', family: 'Family Pass' })[p] || p;
 
 function couponForm() {
@@ -839,6 +888,7 @@ async function showSettings() {
   }));
 
   const confirmInput = h('input', { type: 'email', 'aria-label': 'Type your email address to confirm', placeholder: me.email, autocomplete: 'off' });
+  const familyBox = await familySection();
   const delErr = h('p', { class: 'err', role: 'alert' });
 
   render(
@@ -847,6 +897,7 @@ async function showSettings() {
       h('h2', { style: 'margin-top:0' }, 'Email'),
       h('p', null, 'You sign in with ', h('b', null, me.email), '.'),
       emailBox),
+    familyBox,
     h('section', { class: 'block card' },
       h('h2', { style: 'margin-top:0' }, 'Plan'),
       h('p', null, me.limit == null
@@ -854,7 +905,7 @@ async function showSettings() {
         : `Free plan: up to ${me.limit} drawings.`),
       meter(),
       me.plan_until ? h('p', { class: 'muted small-text' }, 'After that you go back to the free plan. Nothing is deleted.') : null,
-      couponForm()),
+      me.shared_by ? h('p', { class: 'muted small-text' }, `The plan comes from ${me.shared_by}'s collection.`) : couponForm()),
     h('section', { class: 'block card' },
       h('h2', { style: 'margin-top:0' }, 'Signed-in devices'),
       deviceList,
@@ -866,7 +917,9 @@ async function showSettings() {
       h('a', { class: 'btn ghost small', href: '/api/export', download: '' }, 'Download my collection')),
     h('section', { class: 'block card' },
       h('h2', { style: 'margin-top:0' }, 'Delete account'),
-      h('p', null, 'This deletes your account, every drawing and every folder straight away. It cannot be undone, so export first if you want to keep anything.'),
+      h('p', null, me.shared_by
+        ? `This deletes your own account straight away. ${me.shared_by}'s shared collection and its drawings stay as they are.`
+        : 'This deletes your account, every drawing and every folder straight away. It cannot be undone, so export first if you want to keep anything.'),
       h('form', {
         onsubmit: async (e) => {
           e.preventDefault(); delErr.textContent = '';
@@ -922,6 +975,7 @@ async function start() {
   const link = /^#\/link\/([0-9a-f]{64})$/.exec(location.hash);
   if (link && !(await signInWithLink(link[1]))) return;
   try { await refreshMe(); } catch (x) { if (x.status !== 401) showLoadError(x); return; }
+  if (location.search) history.replaceState(null, '', '/app/' + location.hash);
   route();
 }
 

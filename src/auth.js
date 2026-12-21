@@ -194,8 +194,11 @@ export async function currentSession(request, env) {
   const token = getCookie(request, SESSION_COOKIE);
   if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
   const row = await env.DB.prepare(
-    `SELECT s.id AS session_id, s.last_seen_at, a.id, a.email, a.plan, a.plan_until, a.created_at
+    `SELECT s.id AS session_id, s.last_seen_at, a.id, a.email, a.plan, a.plan_until, a.created_at,
+       o.id AS owner_id, o.email AS owner_email, o.plan AS owner_plan, o.plan_until AS owner_plan_until
      FROM sessions s JOIN accounts a ON a.id = s.account_id
+     LEFT JOIN family_members fm ON fm.email = a.email
+     LEFT JOIN accounts o ON o.id = fm.owner_id AND o.id != a.id
      WHERE s.token_hash = ?1 AND s.expires_at > ?2`
   ).bind(await sha256(token), now()).first();
   if (!row) return null;
@@ -205,12 +208,15 @@ export async function currentSession(request, env) {
       .bind(now(), addDays(SESSION_DAYS), row.session_id).run();
   }
   // A plan from a coupon ends at plan_until; after that the account is back on free.
-  const lapsed = row.plan_until && row.plan_until <= now();
+  const planOf = (plan, until) => (until && until <= now() ? { plan: 'free', plan_until: null } : { plan, plan_until: until });
+  const account = { id: row.id, email: row.email, created_at: row.created_at, ...planOf(row.plan, row.plan_until) };
+  // The collection this person sees: their own, or the one a family member shared with them.
+  const coll = row.owner_id
+    ? { id: row.owner_id, email: row.owner_email, shared: true, ...planOf(row.owner_plan, row.owner_plan_until) }
+    : { id: account.id, email: account.email, shared: false, plan: account.plan, plan_until: account.plan_until };
   return {
-    account: {
-      id: row.id, email: row.email, created_at: row.created_at,
-      plan: lapsed ? 'free' : row.plan, plan_until: lapsed ? null : row.plan_until,
-    },
+    account,
+    coll,
     sessionId: row.session_id,
   };
 }
@@ -259,7 +265,12 @@ export async function verifyEmailChange(request, env, ctx) {
   if (result.error) return error(400, result.error);
   if (result.row.account_id !== ctx.account.id) return error(400, 'That code is for another account.');
   try {
-    await env.DB.prepare('UPDATE accounts SET email = ?1 WHERE id = ?2').bind(email, ctx.account.id).run();
+    await env.DB.batch([
+      env.DB.prepare('UPDATE accounts SET email = ?1 WHERE id = ?2').bind(email, ctx.account.id),
+      // A family member keeps their place in the family under their new address.
+      env.DB.prepare('DELETE FROM family_members WHERE email = ?1').bind(email),
+      env.DB.prepare('UPDATE family_members SET email = ?1 WHERE email = ?2').bind(email, ctx.account.email),
+    ]);
   } catch {
     return error(400, 'That email address is already used by another account.');
   }
