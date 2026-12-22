@@ -132,6 +132,10 @@ function signupSource() {
   try { return JSON.parse(sessionStorage.getItem('cotw_src') || 'null') || undefined; } catch { return undefined; }
 }
 
+// The page to open after signing in, such as "make/card" from the homepage, or '' for the collection.
+// It goes into the emailed link too, which may open in another browser.
+const nextPage = () => (/^#\/(make(?:\/[a-z]+)?|patterns)(?:\?|$)/.exec(location.hash) || [])[1] || '';
+
 // A family invite links to /app/?email=..., so the invited address is already filled in.
 function inviteEmail() {
   return new URLSearchParams(location.search).get('email') || '';
@@ -146,8 +150,8 @@ function showSignIn(prefill = '') {
     onsubmit: async (e) => {
       e.preventDefault(); err.textContent = ''; btn.disabled = true;
       try {
-        const r = await api('/api/auth/request', { method: 'POST', body: { email: email.value, source: signupSource() } });
-        if (r.signed_in) { await refreshMe(); if (!/^#\/(make|patterns)/.test(location.hash)) location.hash = '#/'; route(); } // links to Make and Patterns open there
+        const r = await api('/api/auth/request', { method: 'POST', body: { email: email.value, source: signupSource(), next: nextPage() } });
+        if (r.signed_in) { await refreshMe(); if (!nextPage()) location.hash = '#/'; route(); }
         else showCode(email.value.trim().toLowerCase());
       } catch (x) { err.textContent = x.message; btn.disabled = false; }
     },
@@ -193,7 +197,7 @@ function showCode(email) {
       h('button', {
         class: 'btn link', type: 'button', onclick: async (e) => {
           e.target.disabled = true;
-          try { await api('/api/auth/request', { method: 'POST', body: { email, source: signupSource() } }); toast('New code sent.'); }
+          try { await api('/api/auth/request', { method: 'POST', body: { email, source: signupSource(), next: nextPage() } }); toast('New code sent.'); }
           catch (x) { toast(x.message); }
           setTimeout(() => { e.target.disabled = false; }, 30000);
         },
@@ -1000,14 +1004,14 @@ async function route() {
   }
 }
 
-// One-tap sign-in link from the email: /app/#/link/<token>
-async function signInWithLink(token) {
+// One-tap sign-in link from the email: /app/#/link/<token>, or /app/#/link/<token>/make/card to open that page.
+async function signInWithLink(token, next = '') {
   render(h('p', { class: 'muted' }, 'Signing you in…'));
   try {
     await api('/api/auth/link', { method: 'POST', body: { token } });
-    history.replaceState(null, '', '/app/#/');
+    history.replaceState(null, '', `/app/#/${next}`);
   } catch (x) {
-    history.replaceState(null, '', '/app/');
+    history.replaceState(null, '', next ? `/app/#/${next}` : '/app/');
     showSignIn();
     toast(x.message);
     return false;
@@ -1016,8 +1020,8 @@ async function signInWithLink(token) {
 }
 
 async function start() {
-  const link = /^#\/link\/([0-9a-f]{64})$/.exec(location.hash);
-  if (link && !(await signInWithLink(link[1]))) return;
+  const link = /^#\/link\/([0-9a-f]{64})(?:\/(make(?:\/[a-z]+)?|patterns))?$/.exec(location.hash);
+  if (link && !(await signInWithLink(link[1], link[2]))) return;
   try { await refreshMe(); } catch (x) { if (x.status !== 401) showLoadError(x); return; }
   if (location.search) history.replaceState(null, '', '/app/' + location.hash);
   route();

@@ -155,6 +155,9 @@ async function startSession(request, env, email, extra = {}, src = null, exec = 
 // EMAIL_CODES "off" (wrangler.jsonc): no code, the email alone signs in. Set it to "on" to bring codes back.
 const codesOn = (env) => String(env.EMAIL_CODES || 'on').toLowerCase() !== 'off';
 
+// Pages the emailed link may open after signing in, such as "make/card"; anything else opens the collection.
+const cleanNext = (next) => (/^(make(\/[a-z]{1,20})?|patterns)$/.test(String(next || '')) ? next : '');
+
 export async function requestCode(request, env) {
   const d = await readJson(request);
   if (!d) return error(400, 'bad request');
@@ -172,7 +175,8 @@ export async function requestCode(request, env) {
   // The source goes with the link, so it counts even when the email opens in another browser.
   await env.DB.prepare('INSERT INTO login_links (token_hash, email, expires_at, source) VALUES (?1, ?2, ?3, ?4)')
     .bind(await sha256(token), email, addMinutes(CODE_MINUTES), src ? JSON.stringify(src) : null).run();
-  const link = `${new URL(request.url).origin}/app/#/link/${token}`;
+  const next = cleanNext(d.next);
+  const link = `${new URL(request.url).origin}/app/#/link/${token}${next && `/${next}`}`;
   await sendEmail(env, {
     to: email,
     subject: `${issued.code} is your Crayons on the Wall code`,
