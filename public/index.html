@@ -486,14 +486,15 @@ ul.ticks li::before{content:"";flex:0 0 18px;height:18px;margin-top:3px;border-r
 
 <script>
 {
-  // The Pattern studio at the top of the page. It runs the real studio's code (app/patterns.js) in the browser and
+  // The Pattern studio at the top of the page. It runs the real studio's code (app/patterns.js and app/keepsakes.js) in the browser and
   // shows it on everything with class "pat", with the drawing itself on the posters and cards. A visitor's own picture is never uploaded.
   {
     const $=(q,el=document)=>el.querySelector(q),$$=(q,el=document)=>[...el.querySelectorAll(q)];
     const hero=$('#studio'),note=$('.note'),file=$('input[type=file]',hero),sws=$('.sw');
     const START=11,hint=note.textContent,made=new Map(),pics=new Map(),cuts=new Map();
     const now={d:'heart',s:'terrazzo',seed:START};let code,run=0,swRun=0,swFor='',near=false,own=0;
-    const lib=()=>code||=new Promise((ok,no)=>{const s=document.createElement('script');s.src='/app/patterns.js';s.onload=ok;s.onerror=()=>{code=null;no(new Error('studio'))};document.head.appendChild(s)});
+    const load=(src)=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('studio'));document.head.appendChild(s)});
+    const lib=()=>code||=load('/app/patterns.js').then(()=>load('/app/keepsakes.js')).catch(e=>{code=null;throw e});
     const picture=d=>{ // a full-size copy of the drawing, decoded
       if(!pics.has(d)){const im=new Image();im.src=`/img/${d}.jpg`;pics.set(d,im)}
       const im=pics.get(d);return im.decode().then(()=>im);
@@ -505,7 +506,7 @@ ul.ticks li::before{content:"";flex:0 0 18px;height:18px;margin-top:3px;border-r
           const {tile,colours}=CrayonPremium.sample(im,s,seed);
           const blob=await new Promise(ok=>tile.toBlob(ok,'image/jpeg',.92));
           const pre=new Image();pre.src=URL.createObjectURL(blob);await pre.decode();
-          if(!cuts.has(d))cuts.set(d,CrayonPremium.cutout(im).toDataURL('image/webp',.9));
+          if(!cuts.has(d))cuts.set(d,CrayonKeepsakes.art(im,900).toDataURL('image/webp',.9));
           return {url:pre.src,colours,cut:cuts.get(d)};
         });
         p.catch(()=>made.delete(key));made.set(key,p);
