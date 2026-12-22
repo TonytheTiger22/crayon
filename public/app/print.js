@@ -23,6 +23,7 @@ const LETTERING = {
   festive: { label: 'Festive', font: 'festive', weight: 700, size: 1.15 },
   script: { label: 'Script', font: 'script', weight: 700, size: 1.12 },
   classic: { label: 'Classic', font: 'serif', weight: 600, size: 1 },
+  modern: { label: 'Modern', font: 'sans', weight: 500, size: 0.95 },
 };
 const letter = (key, size, color) => { const l = LETTERING[key] || LETTERING.classic; return { font: l.font, weight: l.weight, size: size * l.size, color }; };
 const THEMES = {
@@ -35,6 +36,7 @@ const THEMES = {
 // ---------- layout: pages are { w, h, items } in millimetres, origin top left ----------
 // items: image { d, box, fit: 'contain'|'cover' } · text { box, lines } · line { x1, y1, x2, y2, width, color }
 //        group { clip, dx, dy, items } (draws items moved by dx, dy and cut to clip)
+//        raster { bytes, pw, ph, box } (a finished JPEG, from keepsakes.js; PDF only)
 
 function fitRect(ar, box, mode) {
   const s = mode === 'cover' ? Math.max(box.w / ar, box.h) : Math.min(box.w / ar, box.h);
@@ -465,6 +467,12 @@ async function buildPdf(sheets, title, { duplex = false, progress = () => {} } =
     const id = add(`<< /Type /XObject /Subtype /Image /Width ${t.w} /Height ${t.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /${t.filter}${mask ? ` /SMask ${mask} 0 R` : ''} /Length ${t.bytes.length} >>`, t.bytes);
     texts.set(it, `T${xobj.length}`); xobj.push(`/T${xobj.length} ${id} 0 R`);
   }
+  const rasters = new Map();
+  for (const s of sheets) walk(s.items, (it) => {
+    if (it.kind !== 'raster') return;
+    const id = add(`<< /Type /XObject /Subtype /Image /Width ${it.pw} /Height ${it.ph} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${it.bytes.length} >>`, it.bytes);
+    rasters.set(it, `R${xobj.length}`); xobj.push(`/R${xobj.length} ${id} 0 R`);
+  });
   const resId = add(`<< /XObject << ${xobj.join(' ')} >> >>`);
 
   const ops = (items, out) => {
@@ -472,9 +480,9 @@ async function buildPdf(sheets, title, { duplex = false, progress = () => {} } =
       if (it.kind === 'image') {
         const r = fitRect(it.d.ar, it.box, it.fit), b = it.box;
         out.push(`q ${it.fit === 'cover' ? `${num(b.x)} ${num(b.y)} ${num(b.w)} ${num(b.h)} re W n ` : ''}${num(r.w)} 0 0 ${num(-r.h)} ${num(r.x)} ${num(r.y + r.h)} cm /${names.get(it.d.id)} Do Q`);
-      } else if (it.kind === 'text') {
+      } else if (it.kind === 'text' || it.kind === 'raster') {
         const b = it.box;
-        out.push(`q ${num(b.w)} 0 0 ${num(-b.h)} ${num(b.x)} ${num(b.y + b.h)} cm /${texts.get(it)} Do Q`);
+        out.push(`q ${num(b.w)} 0 0 ${num(-b.h)} ${num(b.x)} ${num(b.y + b.h)} cm /${it.kind === 'raster' ? rasters.get(it) : texts.get(it)} Do Q`);
       } else if (it.kind === 'line') {
         out.push(`q ${rgbOp(it.color)} RG ${num(it.width)} w ${num(it.x1)} ${num(it.y1)} m ${num(it.x2)} ${num(it.y2)} l S Q`);
       } else if (it.kind === 'group') {
