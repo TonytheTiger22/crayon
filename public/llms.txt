@@ -1,6 +1,6 @@
 # Crayons on the Wall
 
-> Turns children's drawings into patterns for wallpaper, wrapping paper and fabric, and keeps every drawing in one private online collection. Parents photograph their kids' artwork, pick a pattern made from its colours, download a print-ready file, share the collection with invited family, and print posters and storybooks at home.
+> Turns children's drawings into modern posters and cards, with matching patterns made from their colours, and keeps every drawing in one private online collection. Parents photograph their kids' artwork, print posters and cards at home, use the patterns for wallpaper, wrapping paper and fabric, and share the collection with invited family.
 
 - Works in the browser on a phone, tablet or computer. There is no app to install.
 - The Pattern studio can be tried on the homepage with your own drawing, without an account; the picture is not uploaded. Print-ready files need a free account.

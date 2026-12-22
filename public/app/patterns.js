@@ -539,5 +539,8 @@
     return { tile, colours };
   }
 
-  window.CrayonPremium = { mount, sample, _test: { paletteTile, printTile, makeMotif, extractPalette, paperColour } };
+  // For the homepage's poster and cards: the drawing lifted off its paper, cropped a little so the edge of the photo is left out.
+  const cutout = (img) => makeMotif(img, paperColour(img), { zoom: 1.12, cx: 50, cy: 50, lift: 45, ink: '' });
+
+  window.CrayonPremium = { mount, sample, cutout, _test: { paletteTile, printTile, makeMotif, extractPalette, paperColour } };
 })();
