@@ -117,10 +117,11 @@
   }
 
   // Fills the current clip with hatching, like a child colouring in.
-  function hatch(x, bx, by, bw, bh, col, r, angle = -0.5, gap = 7) {
+  // straight: lines run exactly along the angle with no wobble, so a band that crosses the tile edge stays seamless.
+  function hatch(x, bx, by, bw, bh, col, r, angle = -0.5, gap = 7, straight = false) {
     const L = Math.hypot(bw, bh), cx = bx + bw / 2, cy = by + bh / 2, ca = Math.cos(angle), sa = Math.sin(angle);
     for (let s = -L / 2; s < L / 2; s += gap * (0.7 + r() * 0.6)) {
-      const j = (r() - 0.5) * 6;
+      const j = straight ? 0 : (r() - 0.5) * 6;
       const p1 = [cx + ca * -L / 2 - sa * (s + j), cy + sa * -L / 2 + ca * (s + j)];
       const p2 = [cx + ca * L / 2 - sa * (s - j), cy + sa * L / 2 + ca * (s - j)];
       crayonLine(x, [p1, p2], gap * 1.4, col, r);
@@ -154,9 +155,9 @@
       const f = T / px; px = 0;
       for (const w0 of widths) {
         const w = w0 * f, col = cols[i++ % cols.length];
-        if (r() < 0.75 - density * 0.4 && widths.length > 3) { px += w; continue; }
+        if (r() < 0.6 - density * 0.8 && widths.length > 3) { px += w; continue; }
         x.save(); x.beginPath(); x.rect(px + 3, -5, w - 6, T + 10); x.clip();
-        hatch(x, px, -40, w, T + 80, col, r, Math.PI / 2 + (r() - 0.5) * 0.2, 6);
+        hatch(x, px, -T, w, T * 3, col, r, Math.PI / 2, 6, true);
         x.restore(); px += w;
       }
     } else if (style === 'check') {
@@ -164,8 +165,8 @@
       x.globalCompositeOperation = 'multiply';
       for (let k = 0; k < n; k++) {
         const col = cols[k % Math.min(cols.length, 3)];
-        x.save(); x.beginPath(); x.rect(k * band, 0, w, T); x.clip(); hatch(x, k * band, -40, w, T + 80, col, r, Math.PI / 2, 6); x.restore();
-        x.save(); x.beginPath(); x.rect(0, k * band, T, w); x.clip(); hatch(x, -40, k * band, T + 80, w, col, r, 0, 6); x.restore();
+        x.save(); x.beginPath(); x.rect(k * band, 0, w, T); x.clip(); hatch(x, k * band, -T, w, T * 3, col, r, Math.PI / 2, 6, true); x.restore();
+        x.save(); x.beginPath(); x.rect(0, k * band, T, w); x.clip(); hatch(x, -T, k * band, T * 3, w, col, r, 0, 6, true); x.restore();
       }
       x.globalCompositeOperation = 'source-over';
     } else if (style === 'confetti') {
@@ -315,11 +316,17 @@
   }
 
   function download(c, name) {
-    c.toBlob((b) => {
+    return new Promise((resolve, reject) => c.toBlob((b) => {
+      if (!b) return reject(new Error('This device ran out of memory making the file. Try a smaller size or a lower dpi.'));
       const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name;
-      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    }, 'image/png');
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      resolve();
+    }, 'image/png'));
   }
+
+  // Phones and tablets cap a canvas at about 16 million pixels (iPhone and iPad Safari); computers allow far more.
+  const MOBILE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const MAX_PIXELS = MOBILE ? 16e6 : 200e6, MAX_SIDE = MOBILE ? 4096 * 2 : 16000;
 
   // ---------- page ----------
 
@@ -421,7 +428,13 @@
       paletteOpts.replaceChildren(slider('How busy', 'density', 0, 1, 0.01, (v) => `${Math.round(v * 100)}%`));
     }
 
+    // Redraw at most once a frame, so dragging a slider stays smooth.
+    let queued = false;
     function draw() {
+      if (queued) return; queued = true;
+      requestAnimationFrame(() => { queued = false; redraw(); });
+    }
+    function redraw() {
       if (!st.img) return;
       const cols = st.palette.filter((_, i) => st.on[i]).map(hex);
       if (st.kind === 'palette') tile = paletteTile(st.style, cols, st.bg, st.seed, st.density);
@@ -455,16 +468,27 @@
     };
     const dpiSel = h('select', { 'aria-label': 'Print resolution' }, [150, 200, 300].map((d) => h('option', { value: d, selected: d === st.dpi }, `${d} dpi`)));
     dpiSel.addEventListener('change', () => { st.dpi = +dpiSel.value; });
-    const exportPrint = () => {
-      if (!tile) return;
+    const fileName = (what) => `${st.name}-${st.style}-${what}.png`.toLowerCase().replace(/[^a-z0-9.-]+/g, '-');
+    // Shows "Making your file…" on the button while a large PNG is built, which can take a few seconds.
+    const busy = (btn, label, job) => async () => {
+      if (!tile || btn.disabled) return;
+      btn.disabled = true; btn.textContent = 'Making your file…';
+      await new Promise((r) => setTimeout(r, 30)); // let the label paint first
+      try { await job(); } catch (x) { toast(x.message || 'The file could not be made.'); }
+      btn.disabled = false; btn.textContent = label;
+    };
+    const printBtn = h('button', { type: 'button', class: 'btn small' }, 'Download print');
+    const tileBtn = h('button', { type: 'button', class: 'btn small ghost' }, 'Download tile');
+    printBtn.addEventListener('click', busy(printBtn, 'Download print', async () => {
       let dpi = st.dpi;
       const px = (d) => [st.wCm / 2.54 * d, st.hCm / 2.54 * d];
-      while (dpi > 30) { const [w, hh] = px(dpi); if (w <= 16000 && hh <= 16000 && w * hh <= 200e6) break; dpi -= 10; }
+      while (dpi > 30) { const [w, hh] = px(dpi); if (w <= MAX_SIDE && hh <= MAX_SIDE && w * hh <= MAX_PIXELS) break; dpi -= 10; }
       const [w, hh] = px(dpi), c = canvas(w, hh);
       fillWith(c.getContext('2d'), tile, c.width * st.repeatCm / st.wCm, c.width, c.height);
-      if (dpi < st.dpi) toast(`That size is too big for the browser at ${st.dpi} dpi, so it was made at ${dpi} dpi.`);
-      download(c, `${st.name}-${st.style}-${st.wCm}x${st.hCm}cm.png`.toLowerCase().replace(/\s+/g, '-'));
-    };
+      await download(c, fileName(`${st.wCm}x${st.hCm}cm`));
+      if (dpi < st.dpi) toast(`At this size, ${st.dpi} dpi is too big for ${MOBILE ? 'this device' : 'the browser'}, so it was made at ${dpi} dpi.${MOBILE ? ' A computer can make it sharper.' : ''}`, 6000);
+    }));
+    tileBtn.addEventListener('click', busy(tileBtn, 'Download tile', () => download(tile, fileName('tile'))));
 
     render(main, h,
       h('div', { class: 'pv-head' },
@@ -484,8 +508,7 @@
         h('div', { class: 'pv-stage' },
           h('div', { class: 'row' }, sizeInput('Width (cm)', 'wCm'), sizeInput('Height (cm)', 'hCm'), dpiSel,
             h('span', { style: 'flex:1' }),
-            h('button', { type: 'button', class: 'btn small ghost', onclick: () => tile && download(tile, `${st.name}-${st.style}-tile.png`.toLowerCase().replace(/\s+/g, '-')) }, 'Download tile'),
-            h('button', { type: 'button', class: 'btn small', onclick: exportPrint }, 'Download print')),
+            tileBtn, printBtn),
           preview, status,
           h('p', { class: 'muted small-text' }, 'The tile repeats seamlessly, so it can go straight to a wallpaper, fabric or gift-wrap printer. The canvas shows the print at the width and height you set, with the pattern at its real size.'))));
     buildControls();
