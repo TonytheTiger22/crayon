@@ -83,9 +83,10 @@
     return loops;
   }
 
-  // The drawing as flat areas of its own colours: { w, h, layers: [{ color, area, path }] }.
+  // The drawing as flat areas of its own colours: { w, h, bold, layers: [{ color, area, path }] }.
+  // bold: false when the drawing is mostly fine lines or many small dabs, which look better as they are.
   // colours: how many colours to keep. smooth: 1 (keeps detail) to 10 (bold and simple).
-  function cleanShape(img, { colours = 6, smooth = 4 } = {}) {
+  function cleanShape(img, { colours = 5, smooth = 4 } = {}) {
     const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, s = 560 / Math.max(iw, ih);
     const c = newCanvas(iw * s, ih * s), w = c.width, hh = c.height, x = c.getContext('2d', { willReadFrequently: true });
     x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, w, hh);
@@ -93,15 +94,13 @@
     const ink = new Uint8Array(w * hh);
     for (let k = 0; k < w * hh; k++) ink[k] = inkiness(at(k), paper) > 48 ? 1 : 0;
 
-    // Merge the closest colours until there are as few as asked for; the stronger colour of a pair wins.
+    // Merge the closest colours (dark ones look alike sooner) until there are as few as asked for; the more used colour of a pair wins.
     let pal = extractPalette(img, paper).filter((p) => inkiness(p, paper) > 48).map((p) => ({ c: p, all: [p] }));
     if (!pal.length) return null;
-    const strength = (p) => Math.max(...p) - Math.min(...p);
     while (pal.length > colours) {
       let best = [0, 1], bd = Infinity;
-      for (let i = 0; i < pal.length; i++) for (let j = i + 1; j < pal.length; j++) { const v = dist(pal[i].c, pal[j].c); if (v < bd) { bd = v; best = [i, j]; } }
-      const [i, j] = best, a = pal[i], b = pal[j];
-      pal = pal.filter((_, n) => n !== i && n !== j).concat({ c: strength(a.c) >= strength(b.c) ? a.c : b.c, all: a.all.concat(b.all) });
+      for (let i = 0; i < pal.length; i++) for (let j = i + 1; j < pal.length; j++) { const v = dist(pal[i].c, pal[j].c) * (0.3 + (lum(pal[i].c) + lum(pal[j].c)) / 510); if (v < bd) { bd = v; best = [i, j]; } }
+      pal[best[0]].all.push(...pal[best[1]].all); pal.splice(best[1], 1); // most used first, so the first of the pair stays
     }
     const fields = pal.map(() => new Float32Array(w * hh)), all = new Float32Array(w * hh);
     for (let k = 0; k < w * hh; k++) {
@@ -118,6 +117,15 @@
     regions(w, hh, (k) => lab[k] >= 0, (list, edge) => { if (list.length < total * (edge ? 0.02 : 0.0012)) for (const k of list) lab[k] = -1; });
     regions(w, hh, (k) => lab[k] < 0, (list, edge) => { if (!edge && list.length < total * 0.0025) for (const k of list) lab[k] = nearest(k); });
 
+    let pieces = 0;
+    pal.forEach((_, j) => regions(w, hh, (k) => lab[k] === j, (list) => {
+      if (list.length >= total * 0.0006) { pieces++; return; }
+      // A dot of one colour inside another takes on its neighbour's colour
+      for (const k of list) { let b = -1; for (let n = 0; n < soft.length; n++) if (n !== j && (b < 0 || soft[n][k] > soft[b][k])) b = n; if (b >= 0) lab[k] = b; }
+    }));
+    let inked = 0, kept = 0;
+    for (let k = 0; k < total; k++) if (ink[k]) { inked++; if (lab[k] >= 0) kept++; }
+
     let x0 = w, y0 = hh, x1 = 0, y1 = 0; const area = pal.map(() => 0);
     for (let k = 0; k < total; k++) if (lab[k] >= 0) { const px = k % w, py = (k / w) | 0; area[lab[k]]++; x0 = Math.min(x0, px); x1 = Math.max(x1, px + 1); y0 = Math.min(y0, py); y1 = Math.max(y1, py + 1); }
     if (x1 <= x0) return null;
@@ -129,9 +137,10 @@
         loop.forEach((p, i) => path.quadraticCurveTo(p[0] - x0, p[1] - y0, ...mid(p, loop[(i + 1) % n])));
         path.closePath();
       }
-      return { color: hex(g.c), area: area[j], path };
+      const m = lum(g.c); // a touch stronger, as photos of crayon come out dull
+      return { color: hex(g.c.map((v) => m + (v - m) * 1.18)), area: area[j], path };
     }).filter((l) => l.area).sort((a, b) => b.area - a.area);
-    return { w: x1 - x0, h: y1 - y0, layers };
+    return { w: x1 - x0, h: y1 - y0, layers, pieces, kept: kept / inked, bold: kept / inked > 0.8 && pieces <= 24 };
   }
 
   // Draws the shape centred at cx, cy inside bw × bh. one: a single colour, leaving the drawing's lighter parts open.
@@ -147,17 +156,60 @@
     ctx.restore();
   }
 
+  // The drawing itself with the paper taken away, shadows included: a canvas with a see-through background.
+  function liftPaper(img, maxPx = 2600) {
+    const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, f = Math.min(1, maxPx / Math.max(iw, ih));
+    const c = newCanvas(iw * f, ih * f), w = c.width, hh = c.height, x = c.getContext('2d', { willReadFrequently: true });
+    x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, w, hh);
+    // How bright the paper is across the photo: the light end of each square of a grid, or the overall paper where a square is all drawing.
+    const G = 20, small = newCanvas(G * 10, G * 10), sx = small.getContext('2d', { willReadFrequently: true });
+    sx.drawImage(img, 0, 0, G * 10, G * 10);
+    const sd = sx.getImageData(0, 0, G * 10, G * 10).data, paper = paperColour(img), map = [0, 1, 2].map(() => new Float32Array(G * G));
+    for (let gy = 0; gy < G; gy++) for (let gx = 0; gx < G; gx++) {
+      const px = [];
+      for (let y = 0; y < 10; y++) for (let k = 0; k < 10; k++) { const i = ((gy * 10 + y) * G * 10 + gx * 10 + k) * 4; px.push([sd[i], sd[i + 1], sd[i + 2]]); }
+      const p = px.sort((a, b) => lum(a) - lum(b))[70], use = dist(p, paper) < 60 && inkiness(p, paper) < 40 ? p : paper;
+      for (let z = 0; z < 3; z++) map[z][gy * G + gx] = use[z];
+    }
+    const soft = map.map((m) => blur(m, G, G, 1)), id = x.getImageData(0, 0, w, hh), d = id.data;
+    for (let y = 0; y < hh; y++) {
+      const fy = Math.max(0, Math.min(G - 1.001, y / hh * G - 0.5)), y0 = fy | 0, ty = fy - y0;
+      for (let k = 0; k < w; k++) {
+        const fx = Math.max(0, Math.min(G - 1.001, k / w * G - 0.5)), x0 = fx | 0, tx = fx - x0, a = y0 * G + x0, i = (y * w + k) * 4;
+        let low = 255;
+        for (let z = 0; z < 3; z++) {
+          const m = soft[z], p = (m[a] * (1 - tx) + m[a + 1] * tx) * (1 - ty) + (m[a + G] * (1 - tx) + m[a + G + 1] * tx) * ty;
+          const v = Math.max(0, Math.min(255, (d[i + z] / p * 1.1 - 0.02) * 255)); d[i + z] = v; if (v < low) low = v;
+        }
+        const al = 1 - low / 255; // white becomes see-through; the colour that is left is worked out so it looks the same on white
+        if (al > 0) for (let z = 0; z < 3; z++) d[i + z] = (d[i + z] - (1 - al) * 255) / al;
+        d[i + 3] = al * 255;
+      }
+    }
+    x.putImageData(id, 0, 0);
+    return c;
+  }
+
+  // The best clean version of a drawing, px on its long side, on a see-through background. For other pages, such as the homepage.
+  function art(img, px = 900) {
+    const shape = cleanShape(img);
+    if (!shape || !shape.bold) return liftPaper(img, px);
+    const k = px / Math.max(shape.w, shape.h), c = newCanvas(shape.w * k, shape.h * k);
+    drawShape(c.getContext('2d'), shape, c.width / 2, c.height / 2, c.width, c.height);
+    return c;
+  }
+
   // ---------- designs: everything below is in millimetres, k canvas pixels per millimetre ----------
 
-  // Fills a box with the chosen design. s: { shape, img, design, bg, off, seed }, unit: how big a pattern repeat is.
+  // Fills a box with the chosen design. s: { shape, lifted, design, bg, off, seed }, unit: how big a pattern repeat is.
   function paintDesign(ctx, s, b, k, unit) {
     ctx.save(); ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h); ctx.clip();
     ctx.fillStyle = s.bg; ctx.fillRect(b.x, b.y, b.w, b.h);
     const on = s.shape ? s.shape.layers.filter((l) => !s.off.has(l.color)).map((l) => l.color) : [];
     const seen = on.filter((c) => dist(rgb(c), rgb(s.bg)) > 60), cols = (seen.length ? seen : ['#2b1a3f']).slice(0, 3);
     if (s.design === 'photo') {
-      const iw = s.img.naturalWidth || s.img.width, ih = s.img.naturalHeight || s.img.height, f = Math.min(b.w / iw, b.h / ih);
-      ctx.drawImage(s.img, b.x + (b.w - iw * f) / 2, b.y + (b.h - ih * f) / 2, iw * f, ih * f);
+      const iw = s.lifted.width, ih = s.lifted.height, f = Math.min(b.w / iw, b.h / ih);
+      ctx.drawImage(s.lifted, b.x + (b.w - iw * f) / 2, b.y + (b.h - ih * f) / 2, iw * f, ih * f);
     } else if (s.design === 'shape') {
       if (s.shape) drawShape(ctx, s.shape, b.x + b.w / 2, b.y + b.h / 2, b.w * 0.8, b.h * 0.8, { off: s.off });
     } else if (s.design === 'repeat' && s.shape) {
@@ -184,7 +236,6 @@
     ctx.save(); ctx.scale(1 / k, 1 / k); drawText(ctx, { box, lines: [line] }, k); ctx.restore();
   }
 
-  const isWhite = (c) => c.toLowerCase() === '#ffffff';
   const MARK = { color: '#9a93a5', w: 0.2 };
   const rule = (ctx, x1, y1, x2, y2) => { ctx.strokeStyle = MARK.color; ctx.lineWidth = MARK.w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
 
@@ -207,7 +258,7 @@
   function cardInside(s, w, hh) {
     return { w, h: hh, paint(ctx, k) {
       if (!s.message.trim()) return;
-      const item = messageBlock(s.message.trim(), { x: 16, y: 16, w: w - 32, h: hh - 32 }, 0.95, s.lettering);
+      const item = messageBlock(s.message.trim(), { x: 16, y: 16, w: w - 32, h: hh - 32 }, 1.1, s.lettering);
       ctx.save(); ctx.scale(1 / k, 1 / k); drawText(ctx, item, k); ctx.restore();
     } };
   }
@@ -241,7 +292,9 @@
         ctx.save(); path(); ctx.clip();
         ctx.fillStyle = look === 0 ? s.bg : look === 1 ? '#ffffff' : accent; ctx.fillRect(x, y, tw, th);
         const cap = s.tag.trim() ? 13 : 0, dark = look === 2 || (look === 0 && lum(rgb(s.bg)) < 110);
-        if (s.shape) drawShape(ctx, s.shape, x + tw / 2, y + 15 + (th - 21 - cap) / 2, tw * 0.72, th - 24 - cap, look === 0 ? { off: s.off } : { one: look === 1 ? main : '#ffffff' });
+        const bw = tw * 0.72, bh = th - 24 - cap;
+        if (look === 0 && s.design === 'photo') { const f = Math.min((tw - 6) / s.lifted.width, bh / s.lifted.height); ctx.drawImage(s.lifted, x + tw / 2 - s.lifted.width * f / 2, y + 15 + (th - 21 - cap) / 2 - s.lifted.height * f / 2, s.lifted.width * f, s.lifted.height * f); }
+        else if (s.shape) drawShape(ctx, s.shape, x + tw / 2, y + 15 + (th - 21 - cap) / 2, bw, bh, look === 0 ? { off: s.off } : { one: look === 1 ? main : '#ffffff' });
         words(ctx, k, s.tag, { x: x + 3, y: y + th - cap - 3, w: tw - 6, h: cap }, 13, s, dark ? '#ffffff' : INK, s.lettering === 'modern' ? 700 : 0);
         ctx.restore();
         ctx.strokeStyle = MARK.color; ctx.lineWidth = MARK.w; path(); ctx.stroke();
@@ -336,22 +389,22 @@
     const sources = own ? opts.sources : EXAMPLES.map(([id, label]) => ({ id, label, src: `/img/${id}.jpg` }));
     const product = PRODUCTS.some(([p]) => p === opts.product) ? opts.product : 'poster';
     const s = {
-      design: product === 'notebook' ? 'terrazzo' : 'shape', colours: 6, smooth: 4, off: new Set(), bg: '#ffffff', seed: 5,
+      design: product === 'notebook' ? 'terrazzo' : 'shape', colours: 5, smooth: 4, off: new Set(), bg: '#ffffff', seed: 5,
       lettering: 'modern', paper: usPaper() ? 'letter' : 'a4', size: usPaper() ? 'letter' : 'a4', split: 'single', orient: 'portrait',
-      by: '', front: '', message: '', tag: '', label: '', book: 'a5', scarf: 90, border: true, shape: null, img: null, src: null,
+      by: '', front: '', message: '', tag: '', label: '', book: 'a5', scarf: 90, border: true, shape: null, lifted: null, img: null, src: null,
     };
     if (product === 'scarf' || product === 'tags') s.bg = '#fbf8f1';
 
     const stage = h('div', { class: 'print-stage mk-stage' }), info = h('p', { class: 'muted small-text' }), actions = h('div', { class: 'row' });
     const samples = h('div', { class: 'pv-samples' }), swatches = h('div', { class: 'pv-swatches pv-pal' }), bgRow = h('div', { class: 'pv-swatches' });
-    const colourBox = h('div'), shapeBox = h('div', { class: 'pv-group' }), options = h('div', { class: 'mk-options' });
+    const colourBox = h('div', { class: 'mk-colours' }), paletteBox = h('div'), shapeBox = h('div', { class: 'pv-group' }), options = h('div', { class: 'mk-options' });
 
     const turned = () => s.orient === 'landscape';
     const posterSize = () => { const p = PAPER[s.size]; return turned() ? [p.h, p.w] : [p.w, p.h]; };
     // What to show on screen: [face, caption].
     function faces() {
       if (product === 'poster') return [[posterFace(s, ...posterSize()), '']];
-      if (product === 'card') { const c = cardSheets(s); return [[cardFront(s, c.w, c.h), 'Front'], [cardInside(s, c.w, c.h), 'Inside']]; }
+      if (product === 'card') { const c = cardSheets(s); return s.message.trim() ? [[cardFront(s, c.w, c.h), 'Front'], [cardInside(s, c.w, c.h), 'Inside']] : [[cardFront(s, c.w, c.h), 'Front, folded']]; }
       if (product === 'tags') return [[tagSheet(s), '']];
       if (product === 'notebook') { const [, w, hh] = NOTEBOOKS[s.book]; return [[notebookFace(s, w, hh), '']]; }
       return [[scarfFace(s), '']];
@@ -363,7 +416,7 @@
       if (!s.img) return;
       const list = faces(), dpr = Math.min(2, window.devicePixelRatio || 1);
       stage.replaceChildren(...list.map(([f, cap]) => {
-        const room = list.length > 1 ? 340 : 560, k = Math.min(room / f.w, 640 / f.h);
+        const room = list.length > 1 ? 285 : 560, k = Math.min(room / f.w, 640 / f.h);
         const c = renderFace(f, k * dpr * 25.4); c.className = 'paper'; c.style.width = `${Math.round(f.w * k)}px`;
         c.setAttribute('role', 'img'); c.setAttribute('aria-label', `${cap || PRODUCTS.find(([p]) => p === product)[1]} preview`);
         return h('figure', { class: 'mk-face' }, c, cap && h('figcaption', { class: 'muted small-text' }, cap));
@@ -373,7 +426,7 @@
         const big = PAPER[s.size].home !== s.size, plan = big && s.split === 'tiled' ? tilePlan({ w: posterSize()[0], h: posterSize()[1] }, PAPER[s.size].home) : null;
         info.textContent = plan ? `${plan.n} sheets of ${PAPER[PAPER[s.size].home].label} to trim and tape together.` : `One ${PAPER[s.size].label} page.${big ? ' For a print shop or a large printer.' : ''}`;
       } else info.textContent = {
-        card: `One ${paper} sheet, folded in half.${s.message.trim() ? ' Print on both sides and flip on the short edge.' : ''}`,
+        card: `One ${paper} sheet, folded in half.${s.message.trim() ? ' Print on both sides and flip on the short edge.' : ' Blank inside, unless you add a message.'}`,
         tags: `Nine tags on one ${paper} sheet. Cut along the lines and punch the hole.`,
         notebook: `One ${paper} sheet. Trim at the marks and stick it on the front of a notebook.`,
         scarf: `${s.scarf} × ${s.scarf} cm, as a picture file for a fabric printer. Ask them how much of the edge the hem uses.`,
@@ -405,7 +458,7 @@
     const pick = (label, list, key, after) => choice(label, list, s[key], (v) => { s[key] = v; if (after) after(); draw(); });
     const papers = [['a4', 'A4'], ['letter', 'US Letter']];
 
-    const showHide = () => { colourBox.hidden = s.design === 'photo'; shapeBox.hidden = !['shape', 'repeat'].includes(s.design); };
+    const showHide = () => { paletteBox.hidden = s.design === 'photo'; shapeBox.hidden = !['shape', 'repeat'].includes(s.design); };
     function buildOptions() {
       const lettering = pick('Lettering', ['modern', 'script', 'classic'].map((l) => [l, LETTERING[l].label]), 'lettering');
       const turn = choice('Direction', [['portrait', 'Upright'], ['landscape', 'Wide']], s.orient, (v) => { s.orient = v; draw(); });
@@ -426,16 +479,16 @@
 
     // The full-size photo is only fetched when it will be printed.
     async function printable() {
-      if (s.design !== 'photo' || !s.src || !s.src.original) return s.img;
+      if (s.design !== 'photo' || !s.src || !s.src.original) return s.lifted;
       const res = await fetch(s.src.original, { credentials: 'same-origin' });
       if (!res.ok) throw new Error('The full-size photo could not load. Try again.');
-      return createImageBitmap(await res.blob());
+      return liftPaper(await createImageBitmap(await res.blob()), MOBILE ? 2600 : 5000);
     }
     const button = makePdfButton(product === 'scarf' ? 'Download the scarf design' : 'Download to print', async (progress) => {
       if (!s.img) return;
       progress('Getting ready…');
-      const small = s.img, name = `${s.name} ${PRODUCTS.find(([p]) => p === product)[1].toLowerCase()}`;
-      s.img = await printable();
+      const small = s.lifted, name = `${s.name} ${PRODUCTS.find(([p]) => p === product)[1].toLowerCase()}`;
+      s.lifted = await printable();
       try {
         if (product === 'scarf') {
           progress('Making your file…'); await new Promise((r) => setTimeout(r, 30));
@@ -446,15 +499,15 @@
         if (product === 'poster') { const f = posterFace(s, ...posterSize()); pages = PAPER[s.size].home !== s.size && s.split === 'tiled' ? tiled(f, PAPER[s.size].home).faces : [f]; }
         else pages = product === 'card' ? cardSheets(s).sheets : [product === 'tags' ? tagSheet(s) : notebookSheet(s)];
         saveFile(await facesPdf(pages, name, progress, product === 'card' && pages.length > 1), `${name}.pdf`);
-      } finally { s.img = small; }
+      } finally { s.lifted = small; }
     });
 
     async function use(img, src, label) {
       s.img = img; s.src = src; s.name = label; s.off = new Set();
-      s.shape = cleanShape(img, s);
-      const ar = s.shape ? s.shape.w / s.shape.h : (img.naturalWidth || img.width) / (img.naturalHeight || img.height);
+      s.shape = cleanShape(img, s); s.lifted = liftPaper(img);
+      if (['shape', 'photo'].includes(s.design)) { s.design = s.shape && s.shape.bold ? 'shape' : 'photo'; showDesign(); }
+      const ar = s.design !== 'photo' && s.shape ? s.shape.w / s.shape.h : (img.naturalWidth || img.width) / (img.naturalHeight || img.height);
       s.orient = ar > 1.15 ? 'landscape' : 'portrait';
-      if (!s.shape) toast('No clear shapes were found on the paper, so try “The drawing itself”.');
       buildColours(); buildOptions(); draw();
     }
     let asked = 0;
@@ -477,11 +530,14 @@
     }
     samples.append(h('button', { type: 'button', class: 'pv-thumb pv-upload', onclick: () => file.click() }, '+ From this device'));
 
-    colourBox.append(h('h3', null, 'Colours from the drawing'), swatches, h('h3', null, 'Background'), bgRow, shapeBox);
+    paletteBox.append(h('h3', null, 'Colours from the drawing'), swatches, shapeBox);
+    colourBox.append(paletteBox, h('h3', null, 'Background'), bgRow);
     shapeBox.append(slider('How many colours', 'colours', 1, 7, (v) => v), slider('How simple', 'smooth', 1, 10, (v) => v));
+    const designRow = choice('Design', DESIGNS, s.design, (v) => { s.design = v; showHide(); draw(); });
+    const showDesign = () => { designRow.querySelectorAll('.chip').forEach((b, i) => b.setAttribute('aria-pressed', String(DESIGNS[i][0] === s.design))); showHide(); };
     const designs = product === 'tags' ? [] : [h('h3', null, '2. Pick a design'),
-      choice('Design', DESIGNS, s.design, (v) => { s.design = v; showHide(); draw(); })];
-    if (designs[1]) designs[1].querySelector('.field-label').hidden = true;
+      designRow];
+    designRow.querySelector('.field-label').hidden = true;
     showHide();
     actions.append(button);
     main.replaceChildren(
@@ -495,5 +551,5 @@
     await open(sources.find((d) => String(d.id) === String(opts.start)) || sources[0]);
   }
 
-  window.CrayonKeepsakes = { mount, switcher, cleanShape, drawShape };
+  window.CrayonKeepsakes = { mount, switcher, art, _test: { cleanShape, drawShape, liftPaper } };
 })();

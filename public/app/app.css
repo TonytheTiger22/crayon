@@ -190,6 +190,8 @@ textarea:focus{border-color:var(--blue);outline:none}
 .pv-canvas{max-height:75vh;width:auto;max-width:100%;justify-self:center}
 @media(max-width:860px){.pv-canvas{max-height:55vh}}
 /* Make something (keepsakes.js) */
+.mk-colours>:first-child>h3:first-child,.mk-colours>h3{margin-top:18px!important}
+.pv-controls [hidden]{display:none}
 .mk-switch{margin:16px 0 18px}
 .mk-stage{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:22px}
 .mk-face{margin:0;display:grid;gap:8px;justify-items:center;min-width:0}

@@ -147,7 +147,7 @@ function showSignIn(prefill = '') {
       e.preventDefault(); err.textContent = ''; btn.disabled = true;
       try {
         const r = await api('/api/auth/request', { method: 'POST', body: { email: email.value, source: signupSource() } });
-        if (r.signed_in) { await refreshMe(); location.hash = '#/'; route(); }
+        if (r.signed_in) { await refreshMe(); if (!/^#\/(make|patterns)/.test(location.hash)) location.hash = '#/'; route(); } // links to Make and Patterns open there
         else showCode(email.value.trim().toLowerCase());
       } catch (x) { err.textContent = x.message; btn.disabled = false; }
     },
@@ -444,8 +444,8 @@ async function showDrawing(id) {
           `Added ${fmtDate(d.created_at)}${d.width ? ` · ${d.width} × ${d.height}` : ''}`),
         h('div', { class: 'row', style: 'margin-top:8px' },
           h('a', { class: 'btn small', href: `#/drawing/${d.id}/clean` }, '✨ Clean up'),
-          h('a', { class: 'btn small', href: `#/drawing/${d.id}/poster` }, '🖨 Make a poster'),
-          h('a', { class: 'btn small', href: `#/make/poster?d=${d.id}` }, '🎨 Make a poster, card or pattern'),
+          h('a', { class: 'btn small', href: `#/drawing/${d.id}/poster` }, '🖨 Photo poster'),
+          h('a', { class: 'btn small', href: `#/make/poster?d=${d.id}` }, '🎨 Posters, cards and patterns'),
           d.has_raw ? h('button', {
             type: 'button', class: 'btn ghost small',
             onclick: async (e) => {
