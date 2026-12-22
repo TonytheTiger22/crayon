@@ -3,6 +3,7 @@
 Landing page and waitlist for Crayons on the Wall, deployed as a Cloudflare Worker with static assets.
 
 - `public/` – the site: `index.html`, `about.html`, `faq.html`, `contact.html` (form posts to `/api/contact`, see `src/contact.js`), `privacy.html` (served at /privacy), `terms.html`, `404.html`, `footer.css` (the shared footer, header social icons and cookie notice), `notice.js` (the cookie notice), favicon, self-hosted fonts
+- `public/llms.txt` – a plain-text guide to the main pages for AI tools; update it when pages, plans or prices change
 - `public/app/` – the archive dashboard at /app/ (plain JavaScript, no third-party code); `print.js` makes print-ready PDFs in the browser: posters (A4–A2, US Letter–18×24 in, or split across home-printer sheets) and storybooks (fold-and-staple booklet or one drawing per page)
 - `src/worker.js` – serves `public/`, handles `POST /api/join` (waitlist) and routes `/api/*` to the archive API
 - `src/api.js`, `src/auth.js`, `src/catalogue.js` – archive API: email-code sign-in, sessions, folders, events, drawings, export, account deletion

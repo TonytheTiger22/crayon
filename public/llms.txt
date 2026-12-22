@@ -1,0 +1,29 @@
+# Crayons on the Wall
+
+> A private online home for children's drawings. Parents photograph their kids' artwork, keep it in one collection, share it with invited family, and turn the best pieces into posters and storybooks to print at home.
+
+- Works in the browser on a phone, tablet or computer. There is no app to install.
+- The free plan keeps up to 20 drawings and includes family sharing. No card is needed.
+- Coming soon, not available yet: the Plus plan (unlimited drawings, voice notes, illustrated bedtime stories) and printed hardcover books.
+- Collections are never public. There are no ads, data is never sold, and drawings are never used to train AI.
+- Drawings and account data are stored in the European Union. Everything can be downloaded or deleted at any time.
+- Accounts are for adults aged 18 or over.
+
+## Main pages
+
+- [Home](https://crayonsonthewall.com/): What the service does and who it is for
+- [How it works](https://crayonsonthewall.com/#how): Snap a drawing, keep it, make it a book
+- [Pricing](https://crayonsonthewall.com/#pricing): The free plan, and what is planned for Plus
+- [Posters and storybooks](https://crayonsonthewall.com/#christmas): Gifts to make from a drawing and print at home
+- [About](https://crayonsonthewall.com/about): Why Crayons on the Wall was started
+
+## Help
+
+- [FAQ](https://crayonsonthewall.com/faq): Cost, privacy, family sharing, printing, downloads and deleting an account
+- [Contact and bespoke work](https://crayonsonthewall.com/contact): Questions, account help, and custom prints, patterns and books made from a child's art
+- [Sign up or log in](https://crayonsonthewall.com/app/): Start a collection with an email address
+
+## Optional
+
+- [Privacy policy](https://crayonsonthewall.com/privacy): What is stored, where, and for how long
+- [Terms of use](https://crayonsonthewall.com/terms): The rules for using the service
