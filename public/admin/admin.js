@@ -433,7 +433,7 @@ async function route() {
     else if (path === '/accounts') await showAccounts(params);
     else if (path === '/coupons') await showCoupons();
     else if (path === '/settings') await showSettings();
-    else if (path === '/premium') window.CrayonPremium.mount(main, h, toast);
+    else if (path === '/premium') window.CrayonPremium.mount(main, h, toast, { intro: 'Families see this in their collection under Patterns, with their own drawings. Here it uses the example drawings.' });
     else location.hash = '#/';
   } catch (x) {
     if (x.status === 503) { topnav.hidden = true; render(h('div', { class: 'narrow card' }, h('h1', null, 'Admin is off'), h('p', null, x.message))); }

@@ -1,4 +1,4 @@
-// Premium · Pattern studio (admin testing only).
+// Premium · Pattern studio: in families' collections at /app/#/patterns, and in admin under Premium.
 // Turns a drawing into repeat patterns and wallpaper at any print size, all in the browser:
 // - "From the colours": picks the drawing's crayon colours and makes stripes, checks, confetti, patchwork or waves.
 // - "From the drawing": lifts the drawing off the paper and repeats it as a print (grid, half-drop, brick, mirror, scattered).
@@ -323,7 +323,10 @@
 
   // ---------- page ----------
 
-  function mount(main, h, toast) {
+  // opts.sources: [{ id, label, src }] drawings to pick from (the examples when left out);
+  // opts.start: id of the drawing to open first; opts.intro: the line under the title.
+  function mount(main, h, toast, opts = {}) {
+    const sources = opts.sources && opts.sources.length ? opts.sources : SAMPLES.map(([id, label]) => ({ id, label, src: `/img/${id}.jpg` }));
     const st = {
       kind: 'palette', style: 'stripes', density: 0.5, seed: 11, repeatCm: 40,
       zoom: 1, cx: 50, cy: 50, lift: 30, gap: 25, ink: '', bg: '#fbf8f1', wCm: 60, hCm: 90, dpi: 300,
@@ -358,18 +361,18 @@
       file.value = '';
     });
 
-    SAMPLES.forEach(([id, label]) => {
+    sources.forEach(({ id, label, src }) => {
       const b = h('button', { type: 'button', class: 'pv-thumb', title: label, 'aria-label': label },
-        h('img', { src: `/img/${id}.jpg`, alt: '', loading: 'lazy' }));
-      b.addEventListener('click', () => loadSample(id, label));
+        h('img', { src, alt: '', loading: 'lazy' }));
+      b.addEventListener('click', () => loadSample(id, label, src));
       b.dataset.id = id;
       sampleRow.append(b);
     });
     sampleRow.append(h('button', { type: 'button', class: 'pv-thumb pv-upload', onclick: () => file.click() }, '+ From this device'));
 
-    async function loadSample(id, label) {
+    async function loadSample(id, label, src) {
       status.textContent = 'Loading…';
-      const im = new Image(); im.src = `/img/${id}.jpg`;
+      const im = new Image(); im.src = src;
       try { await im.decode(); } catch { status.textContent = 'That drawing could not load.'; return; }
       sampleRow.querySelectorAll('.pv-thumb').forEach((t) => t.classList.toggle('on', t.dataset.id === id));
       await useImage(im, label);
@@ -466,7 +469,7 @@
     render(main, h,
       h('div', { class: 'pv-head' },
         h('h1', null, 'Pattern studio ', h('span', { class: 'pv-badge' }, 'Premium')),
-        h('p', { class: 'muted' }, 'Turn a drawing into wallpaper, wrapping paper or fabric. Admin testing only: families can’t see this yet. Everything happens in this browser; a drawing from this device is never uploaded.')),
+        h('p', { class: 'muted' }, opts.intro || 'Turn a drawing into wallpaper, wrapping paper or fabric. Everything happens in this browser; a drawing from this device is never uploaded.')),
       h('div', { class: 'pv-tabs', role: 'tablist' }, tabs),
       h('div', { class: 'pv-layout' },
         h('div', { class: 'pv-controls card' },
@@ -486,7 +489,8 @@
           preview, status,
           h('p', { class: 'muted small-text' }, 'The tile repeats seamlessly, so it can go straight to a wallpaper, fabric or gift-wrap printer. The canvas shows the print at the width and height you set, with the pattern at its real size.'))));
     buildControls();
-    loadSample('rainbow', 'Rainbow');
+    const first = sources.find((d) => String(d.id) === String(opts.start)) || sources[0];
+    loadSample(first.id, first.label, first.src);
   }
 
   function render(main, h, ...nodes) { main.replaceChildren(...nodes.flat(Infinity)); window.scrollTo(0, 0); }
