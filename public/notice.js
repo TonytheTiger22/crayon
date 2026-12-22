@@ -12,4 +12,5 @@
     box.remove();
   });
   document.body.appendChild(box);
+  if (window.cotwI18n) window.cotwI18n.apply(box);
 })();
