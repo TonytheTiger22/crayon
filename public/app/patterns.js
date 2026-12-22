@@ -518,5 +518,11 @@
 
   function render(main, h, ...nodes) { main.replaceChildren(...nodes.flat(Infinity)); window.scrollTo(0, 0); }
 
-  window.CrayonPremium = { mount, _test: { paletteTile, printTile, makeMotif, extractPalette, paperColour } };
+  // For the homepage's small studio: a drawing's pattern with the studio's starting settings.
+  function sample(img, style) {
+    const colours = extractPalette(img, paperColour(img)).map(hex);
+    return { tile: paletteTile(style, colours, '#fbf8f1', 11, 0.5), colours };
+  }
+
+  window.CrayonPremium = { mount, sample, _test: { paletteTile, printTile, makeMotif, extractPalette, paperColour } };
 })();
