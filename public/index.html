@@ -257,6 +257,11 @@ nav a{white-space:nowrap}
 .hc .edge{position:absolute;right:4px;top:3px;bottom:3px;width:26px;transform-origin:right center;transform:rotateY(90deg);background:repeating-linear-gradient(90deg,#f7f2e8 0 1px,#e6dfd0 1px 2px)}
 @media(max-width:860px){.stage .bk{min-height:440px}}
 @media(max-width:520px){.spread{width:88%}.orig{width:30%}.arrow{left:28%}.spread .pr{padding:8%}.spread .pr p{font-size:9.5px;line-height:1.5}.spread .kick{display:none}.hc .face small{display:none}}
+/* translations run longer than the English */
+html:not([lang=en]) .spread .pr{padding:7% 8% 6% 10%}
+html:not([lang=en]) .spread .pr p{font-size:clamp(9px,.88vw,12px);line-height:1.45}
+html:not([lang=en]) .hc .face small{white-space:normal}
+html:not([lang=en]) .spread .no{display:none}
 .xmas-art{position:relative;padding:0 8% 26% 0}
 .xmas-art img{display:block;height:auto;background:#fff;box-shadow:0 2px 4px rgba(43,26,63,.08),0 28px 56px -24px rgba(43,26,63,.45)}
 .xmas-art .xp{width:100%;border-radius:4px;transform:rotate(-1.5deg)}
@@ -264,6 +269,7 @@ nav a{white-space:nowrap}
 .xtag{display:inline-flex;align-items:center;gap:6px;background:var(--paper);color:var(--coral-d);font-weight:700;font-size:14px;padding:6px 12px;border-radius:99px;margin-bottom:18px;box-shadow:var(--shadow-sm),inset 0 0 0 1px rgba(43,26,63,.06)}
 </style>
 <script src="/src.js"></script>
+<script src="/i18n.js"></script>
 <script src="/notice.js" defer></script>
 </head>
 <body>
@@ -287,6 +293,7 @@ nav a{white-space:nowrap}
       <span class="soc"><a href="https://www.instagram.com/crayonsonthewall/" rel="noopener" target="_blank" aria-label="Crayons on the Wall on Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/></g><circle cx="16.9" cy="7.1" r="1.3" fill="currentColor"/></svg></a><a href="https://www.facebook.com/profile.php?id=61597483696275" rel="noopener" target="_blank" aria-label="Crayons on the Wall on Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.8v3h2.6V21h3.1z"/></svg></a></span>
       <a href="/app/">Log in</a>
       <a class="btn sm" href="/app/">Get started</a>
+      <div class="lang"></div>
     </div>
   </div>
 </nav>
@@ -433,7 +440,7 @@ nav a{white-space:nowrap}
   const words=['masterpiece','doodle','bedtime story','birthday card','fridge drawing'];
   const rot=document.getElementById('rot');
   if(rot&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-    let i=0;setInterval(()=>{i=(i+1)%words.length;rot.textContent=words[i]},2200);
+    let i=0;setInterval(()=>{i=(i+1)%words.length;rot.textContent=cotwI18n.t(words[i])},2200);
   }
   // Visitor globe: load its scripts only when the section is near the screen.
   const world=document.getElementById('world');
@@ -448,7 +455,7 @@ nav a{white-space:nowrap}
     const io=new IntersectionObserver(es=>{
       if(!es.some(e=>e.isIntersecting))return;io.disconnect();
       Promise.all([load('/globe/d3.min.js'),load('/globe/topojson-client.min.js')]).then(()=>load('/globe/globe.js'))
-        .then(()=>CrayonGlobe.mount(world.querySelector('.world-globe'),glow,{maxSize:460,label:'Globe showing the '+n+' countries our visitors come from',tip:(name,p)=>p?name+': '+p+'% of visitors':name}))
+        .then(()=>CrayonGlobe.mount(world.querySelector('.world-globe'),glow,{maxSize:460,label:cotwI18n.t('Globe showing the {n} countries our visitors come from',{n}),tip:(name,p)=>p?name+': '+cotwI18n.t('{p}% of visitors',{p}):name}))
         .catch(()=>{world.hidden=true});
     },{rootMargin:'400px'});
     io.observe(world);
