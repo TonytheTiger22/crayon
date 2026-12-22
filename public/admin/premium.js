@@ -13,7 +13,7 @@
 
   const PALETTE_STYLES = [
     ['stripes', 'Crayon stripes'], ['check', 'Gingham check'], ['confetti', 'Confetti dabs'],
-    ['patchwork', 'Patchwork'], ['waves', 'Scribble waves'],
+    ['patchwork', 'Patchwork'], ['waves', 'Scribble waves'], ['mosaic', 'Mosaic'], ['terrazzo', 'Terrazzo'],
   ];
   const PRINT_STYLES = [
     ['grid', 'Straight repeat'], ['halfdrop', 'Half-drop'], ['brick', 'Brick'],
@@ -200,10 +200,79 @@
         for (let px = -30; px <= T + 30; px += 6) pts.push([px, y0 + Math.sin(px / T * Math.PI * 2 * per + ph) * amp + (r() - 0.5) * 2]);
         crayonLine(x, pts, 16, col, r); crayonLine(x, pts, 12, col, r);
       }
+    } else if (style === 'mosaic') {
+      // Tiles of different sizes (a weighted Voronoi diagram) with the background showing through as grout.
+      const n = Math.round(30 + density * 150), pts = [], grout = 6;
+      for (let k = 0; k < n; k++) { const big = r() ** 3; pts.push({ x: r() * T, y: r() * T, w: (big * T / Math.sqrt(n) * 1.1) ** 2, col: pick(), a: r() * Math.PI }); }
+      pts.forEach((p, i) => {
+        let poly = [[p.x - T, p.y - T], [p.x + T, p.y - T], [p.x + T, p.y + T], [p.x - T, p.y + T]];
+        pts.forEach((q, j) => wrap(T, (dx, dy) => {
+          if (i === j && !dx && !dy) return;
+          const qx = q.x + dx, qy = q.y + dy, d = Math.hypot(qx - p.x, qy - p.y);
+          if (!poly.length || d > T * 0.7) return;
+          const nx = (qx - p.x) / d, ny = (qy - p.y) / d;
+          const c0 = ((qx * qx + qy * qy) - (p.x * p.x + p.y * p.y) - q.w + p.w) / (2 * d) - grout / 2;
+          poly = clipHalf(poly, nx, ny, c0);
+        }));
+        if (poly.length < 3) return;
+        const tone = shade(p.col, (r() - 0.5) * 0.25);
+        wrap(T, (dx, dy) => {
+          x.save(); x.translate(dx, dy); x.beginPath(); poly.forEach(([px, py], k) => (k ? x.lineTo(px, py) : x.moveTo(px, py))); x.closePath();
+          x.fillStyle = tone; x.globalAlpha = 0.55; x.fill(); x.globalAlpha = 1; x.clip();
+          const xs = poly.map((q) => q[0]), ys = poly.map((q) => q[1]), bx = Math.min(...xs), by = Math.min(...ys);
+          hatch(x, bx, by, Math.max(...xs) - bx, Math.max(...ys) - by, tone, rng(seed + i * 17), p.a, 5);
+          x.restore();
+        });
+      });
+    } else if (style === 'terrazzo') {
+      // Minimal terrazzo: a calm scatter of flat stone chips in a few colours, from a few big ones to small specks, with plenty of open background.
+      const n = Math.round(22 + density * 100), placed = [], few = cols.slice(0, 3);
+      const sizes = Array.from({ length: n }, () => 3 + 70 * r() ** 3.2).sort((a, b) => b - a);
+      for (const rad of sizes) {
+        let cx, cy, ok = false;
+        for (let t = 0; t < 40 && !ok; t++) { // keep clear space around every chip
+          cx = r() * T; cy = r() * T;
+          ok = placed.every(([px, py, pr]) => { const dx = Math.min(Math.abs(cx - px), T - Math.abs(cx - px)), dy = Math.min(Math.abs(cy - py), T - Math.abs(cy - py)); return Math.hypot(dx, dy) > (rad + pr) * 1.6 + 14; });
+        }
+        if (!ok) continue;
+        placed.push([cx, cy, rad]);
+        const m = 5 + Math.floor(r() * 3), a0 = r() * Math.PI * 2, poly = [], col = shade(few[Math.floor(r() * few.length)], (r() - 0.5) * 0.18);
+        for (let k = 0; k < m; k++) { const a = a0 + (k + (r() - 0.5) * 0.5) / m * Math.PI * 2, rr2 = rad * (0.65 + r() * 0.35); poly.push([cx + Math.cos(a) * rr2, cy + Math.sin(a) * rr2 * (0.65 + r() * 0.35)]); }
+        wrap(T, (dx, dy) => {
+          if (cx + dx < -100 || cx + dx > T + 100 || cy + dy < -100 || cy + dy > T + 100) return;
+          // Depth: a soft shadow below, light from the top left, and a bright rim on the lit edge.
+          const path = () => { x.beginPath(); poly.forEach(([px, py], k) => (k ? x.lineTo(px + dx, py + dy) : x.moveTo(px + dx, py + dy))); x.closePath(); };
+          x.save(); path();
+          x.shadowColor = 'rgba(40,28,20,0.28)'; x.shadowBlur = Math.max(2, rad * 0.35); x.shadowOffsetX = rad * 0.08 + 1; x.shadowOffsetY = rad * 0.14 + 1.5;
+          x.fillStyle = col; x.fill(); x.restore();
+          if (rad > 4) {
+            const g = x.createLinearGradient(cx + dx - rad, cy + dy - rad, cx + dx + rad, cy + dy + rad);
+            g.addColorStop(0, shade(col, 0.32)); g.addColorStop(0.5, col); g.addColorStop(1, shade(col, -0.28));
+            x.save(); path(); x.fillStyle = g; x.fill(); x.clip();
+            x.strokeStyle = 'rgba(255,255,255,0.45)'; x.lineWidth = Math.max(1, rad * 0.08);
+            x.translate(rad * 0.04, rad * 0.06); path(); x.stroke(); // the lit rim shows along the top and left only
+            x.restore();
+          }
+        });
+      }
     }
     grain(x, T, bg, rng(seed + 1));
     return c;
   }
+
+  // Keeps the part of a polygon where nx*x + ny*y <= c.
+  function clipHalf(poly, nx, ny, c) {
+    const out = [], f = ([px, py]) => nx * px + ny * py - c;
+    for (let k = 0; k < poly.length; k++) {
+      const a = poly[k], b = poly[(k + 1) % poly.length], fa = f(a), fb = f(b);
+      if (fa <= 0) out.push(a);
+      if ((fa < 0) !== (fb < 0) && fa !== fb) { const t = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+    }
+    return out;
+  }
+
+  // Lighter (amount > 0) or darker (amount < 0) version of a hex colour.
+  const shade = (col, amt) => hex(rgb(col).map((v) => Math.max(0, Math.min(255, amt > 0 ? v + (255 - v) * amt : v * (1 + amt)))));
 
   // Repeats the motif into one seamless tile.
   function printTile(style, motif, bg, gapPct, seed) {
