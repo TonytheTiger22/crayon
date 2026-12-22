@@ -147,7 +147,7 @@ function showSignIn(prefill = '') {
       e.preventDefault(); err.textContent = ''; btn.disabled = true;
       try {
         const r = await api('/api/auth/request', { method: 'POST', body: { email: email.value, source: signupSource() } });
-        if (r.signed_in) { await refreshMe(); location.hash = '#/'; route(); }
+        if (r.signed_in) { await refreshMe(); if (!/^#\/(make|patterns)/.test(location.hash)) location.hash = '#/'; route(); } // links to Make and Patterns open there
         else showCode(email.value.trim().toLowerCase());
       } catch (x) { err.textContent = x.message; btn.disabled = false; }
     },
@@ -444,8 +444,8 @@ async function showDrawing(id) {
           `Added ${fmtDate(d.created_at)}${d.width ? ` · ${d.width} × ${d.height}` : ''}`),
         h('div', { class: 'row', style: 'margin-top:8px' },
           h('a', { class: 'btn small', href: `#/drawing/${d.id}/clean` }, '✨ Clean up'),
-          h('a', { class: 'btn small', href: `#/drawing/${d.id}/poster` }, '🖨 Make a poster'),
-          h('a', { class: 'btn small', href: `#/patterns?d=${d.id}` }, '🎨 Make a pattern'),
+          h('a', { class: 'btn small', href: `#/drawing/${d.id}/poster` }, '🖨 Photo poster'),
+          h('a', { class: 'btn small', href: `#/make/poster?d=${d.id}` }, '🎨 Posters, cards and patterns'),
           d.has_raw ? h('button', {
             type: 'button', class: 'btn ghost small',
             onclick: async (e) => {
@@ -961,6 +961,16 @@ async function showPatterns(params) {
       ? 'Turn your child’s drawings into wallpaper, wrapping paper or fabric. Pick a drawing, a pattern and a size, then download a print-ready file. It all happens on this device.'
       : 'Turn drawings into wallpaper, wrapping paper or fabric. Add photos of your child’s drawings to use them here; until then, try it with our examples.',
   });
+  main.querySelector('.pv-head').after(window.CrayonKeepsakes.switcher(h, 'patterns', params.get('d')));
+}
+
+// Posters, cards, gift tags, notebook covers and the scarf (keepsakes.js), with the family's own drawings.
+async function showMake(product, params) {
+  const { drawings } = await api('/api/drawings?limit=200');
+  await window.CrayonKeepsakes.mount(main, h, toast, {
+    product, start: params.get('d'),
+    sources: drawings.map((d) => ({ id: d.id, label: d.name, src: preview(d.id), original: `/api/drawings/${d.id}/original` })),
+  });
 }
 
 // ---------- router ----------
@@ -983,6 +993,7 @@ async function route() {
     else if (parts[0] === 'search') await showSearch(params);
     else if (parts[0] === 'settings') await showSettings();
     else if (parts[0] === 'patterns') await showPatterns(params);
+    else if (parts[0] === 'make') await showMake(parts[1], params);
     else location.hash = '#/';
   } catch (x) {
     if (x.status !== 401) render(h('p', { class: 'empty' }, x.message, ' ', h('a', { href: '#/' }, 'Back to your collection')));
