@@ -445,6 +445,7 @@ async function showDrawing(id) {
         h('div', { class: 'row', style: 'margin-top:8px' },
           h('a', { class: 'btn small', href: `#/drawing/${d.id}/clean` }, '✨ Clean up'),
           h('a', { class: 'btn small', href: `#/drawing/${d.id}/poster` }, '🖨 Make a poster'),
+          h('a', { class: 'btn small', href: `#/patterns?d=${d.id}` }, '🎨 Make a pattern'),
           d.has_raw ? h('button', {
             type: 'button', class: 'btn ghost small',
             onclick: async (e) => {
@@ -948,6 +949,20 @@ async function showSettings() {
     h('p', { class: 'muted small-text', style: 'margin-top:24px' }, h('a', { href: '/privacy', target: '_blank' }, 'Privacy notice')));
 }
 
+// ---------- patterns (premium, open to every plan for now) ----------
+
+// The Pattern studio (patterns.js) with the family's own drawings; the examples until they have some.
+async function showPatterns(params) {
+  const { drawings } = await api('/api/drawings?limit=200');
+  const sources = drawings.map((d) => ({ id: d.id, label: d.name, src: preview(d.id) }));
+  window.CrayonPremium.mount(main, h, toast, {
+    sources, start: params.get('d'),
+    intro: sources.length
+      ? 'Turn your child’s drawings into wallpaper, wrapping paper or fabric. Pick a drawing, a pattern and a size, then download a print-ready file. It all happens on this device.'
+      : 'Turn drawings into wallpaper, wrapping paper or fabric. Add photos of your child’s drawings to use them here; until then, try it with our examples.',
+  });
+}
+
 // ---------- router ----------
 
 async function route() {
@@ -967,6 +982,7 @@ async function route() {
     else if (parts[0] === 'add') await showAdd(params);
     else if (parts[0] === 'search') await showSearch(params);
     else if (parts[0] === 'settings') await showSettings();
+    else if (parts[0] === 'patterns') await showPatterns(params);
     else location.hash = '#/';
   } catch (x) {
     if (x.status !== 401) render(h('p', { class: 'empty' }, x.message, ' ', h('a', { href: '#/' }, 'Back to your collection')));
