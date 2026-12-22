@@ -225,25 +225,23 @@
         });
       });
     } else if (style === 'terrazzo') {
-      // Chips of stone in all sizes: a few big flakes, more medium ones and lots of tiny specks.
-      const n = Math.round(60 + density * 340), placed = [];
-      const sizes = Array.from({ length: n }, () => 3 + 85 * r() ** 3.2).sort((a, b) => b - a);
+      // Minimal terrazzo: a calm scatter of flat stone chips in a few colours, from a few big ones to small specks, with plenty of open background.
+      const n = Math.round(22 + density * 100), placed = [], few = cols.slice(0, 3);
+      const sizes = Array.from({ length: n }, () => 3 + 70 * r() ** 3.2).sort((a, b) => b - a);
       for (const rad of sizes) {
         let cx, cy, ok = false;
-        for (let t = 0; t < 30 && !ok; t++) { // keep flakes from piling on top of each other
+        for (let t = 0; t < 40 && !ok; t++) { // keep clear space around every chip
           cx = r() * T; cy = r() * T;
-          ok = placed.every(([px, py, pr]) => { const dx = Math.min(Math.abs(cx - px), T - Math.abs(cx - px)), dy = Math.min(Math.abs(cy - py), T - Math.abs(cy - py)); return Math.hypot(dx, dy) > (rad + pr) * 0.9 + 3; });
+          ok = placed.every(([px, py, pr]) => { const dx = Math.min(Math.abs(cx - px), T - Math.abs(cx - px)), dy = Math.min(Math.abs(cy - py), T - Math.abs(cy - py)); return Math.hypot(dx, dy) > (rad + pr) * 1.6 + 14; });
         }
         if (!ok) continue;
         placed.push([cx, cy, rad]);
-        const m = 5 + Math.floor(r() * 4), a0 = r() * Math.PI * 2, poly = [], col = shade(pick(), (r() - 0.5) * 0.2);
-        for (let k = 0; k < m; k++) { const a = a0 + (k + (r() - 0.5) * 0.6) / m * Math.PI * 2, rr2 = rad * (0.55 + r() * 0.45); poly.push([cx + Math.cos(a) * rr2, cy + Math.sin(a) * rr2 * (0.6 + r() * 0.4)]); }
+        const m = 5 + Math.floor(r() * 3), a0 = r() * Math.PI * 2, poly = [], col = few[Math.floor(r() * few.length)];
+        for (let k = 0; k < m; k++) { const a = a0 + (k + (r() - 0.5) * 0.5) / m * Math.PI * 2, rr2 = rad * (0.65 + r() * 0.35); poly.push([cx + Math.cos(a) * rr2, cy + Math.sin(a) * rr2 * (0.65 + r() * 0.35)]); }
         wrap(T, (dx, dy) => {
           if (cx + dx < -100 || cx + dx > T + 100 || cy + dy < -100 || cy + dy > T + 100) return;
-          x.save(); x.translate(dx, dy); x.beginPath(); poly.forEach(([px, py], k) => (k ? x.lineTo(px, py) : x.moveTo(px, py))); x.closePath();
-          x.fillStyle = col; x.globalAlpha = 0.7; x.fill(); x.globalAlpha = 1;
-          if (rad > 9) { x.clip(); hatch(x, cx - rad, cy - rad, rad * 2, rad * 2, col, rng(seed + Math.round(cx * 7)), r() * Math.PI, 4); }
-          x.restore();
+          x.beginPath(); poly.forEach(([px, py], k) => (k ? x.lineTo(px + dx, py + dy) : x.moveTo(px + dx, py + dy))); x.closePath();
+          x.fillStyle = col; x.globalAlpha = 0.9; x.fill(); x.globalAlpha = 1;
         });
       }
     }
