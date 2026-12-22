@@ -12,7 +12,7 @@
 ## Main pages
 
 - [Home](https://crayonsonthewall.com/): What the service does and who it is for
-- [How it works](https://crayonsonthewall.com/#how): Snap a drawing, keep it, make it a book
+- [How it works](https://crayonsonthewall.com/#how): Snap a drawing, keep it, make it a pattern
 - [Pricing](https://crayonsonthewall.com/#pricing): The free plan, and what is planned for Plus
 - [Posters and storybooks](https://crayonsonthewall.com/#christmas): Gifts to make from a drawing and print at home
 - [About](https://crayonsonthewall.com/about): Why Crayons on the Wall was started
