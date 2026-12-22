@@ -20,6 +20,9 @@
     ['mirror', 'Mirror'], ['toss', 'Scattered'],
   ];
 
+  // Patterns start minimal: few pieces and plenty of open background. "How busy" and "Space between" go up from here.
+  const CALM = 0.1, CALM_GAP = 80;
+
   // ---------- small helpers ----------
 
   function rng(seed) { // mulberry32: the same seed always gives the same pattern
@@ -73,11 +76,13 @@
     const out = cent.map((c2, j) => ({ c: c2, n: counts[j] })).filter((o) => o.n > px.length * 0.025).sort((a, b) => b.n - a.n);
     const merged = []; // drop near-duplicates
     for (const o of out) if (!merged.some((m) => dist(m, o.c) < 28)) merged.push(o.c.map(Math.round));
-    // Boost a touch, as photos of crayon come out dull.
-    return merged.map(([R, G, B]) => {
-      const m = (R + G + B) / 3, f = 1.18;
-      return [R, G, B].map((v) => Math.max(0, Math.min(255, m + (v - m) * f)));
-    });
+    return merged;
+  }
+
+  // The colours a pattern starts with: the drawing's three main ones that show up on the background. The rest can be switched on.
+  function startColours(palette, bg) {
+    const seen = palette.map((p, i) => [dist(p, rgb(bg)), i]).filter(([d]) => d > 60).slice(0, 3).map(([, i]) => i);
+    return palette.map((_, i) => (seen.length ? seen.includes(i) : true));
   }
 
   // The motif: the cropped drawing with the paper made see-through, optionally in one colour.
@@ -156,12 +161,13 @@
       for (const w0 of widths) {
         const w = w0 * f, col = cols[i++ % cols.length];
         if (r() < 0.6 - density * 0.8 && widths.length > 3) { px += w; continue; }
-        x.save(); x.beginPath(); x.rect(px + 3, -5, w - 6, T + 10); x.clip();
-        hatch(x, px, -T, w, T * 3, col, r, Math.PI / 2, 6, true);
+        const sw = w * Math.min(1, 0.12 + density * 1.76); // calm: a slim stripe with open space beside it
+        x.save(); x.beginPath(); x.rect(px + 3, -5, Math.max(6, sw - 6), T + 10); x.clip();
+        hatch(x, px, -T, sw, T * 3, col, r, Math.PI / 2, 6, true);
         x.restore(); px += w;
       }
     } else if (style === 'check') {
-      const n = 6, band = T / n, w = band * (0.35 + density * 0.4);
+      const n = Math.round(4 + density * 4), band = T / n, w = band * (0.06 + density * 0.98);
       x.globalCompositeOperation = 'multiply';
       for (let k = 0; k < n; k++) {
         const col = cols[k % Math.min(cols.length, 3)];
@@ -170,7 +176,7 @@
       }
       x.globalCompositeOperation = 'source-over';
     } else if (style === 'confetti') {
-      const n = Math.round(40 + density * 140);
+      const n = Math.round(6 + density * 208);
       for (let k = 0; k < n; k++) {
         const cx = r() * T, cy = r() * T, rw = 18 + r() * 26, rh = rw * (0.45 + r() * 0.3), a = r() * Math.PI, col = pick();
         wrap(T, (dx, dy) => {
@@ -184,7 +190,7 @@
     } else if (style === 'patchwork') {
       const n = 6, s = T / n;
       for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-        if (r() > 0.35 + density * 0.6) continue;
+        if (r() > 0.05 + density * 1.2) continue;
         x.save(); x.beginPath(); x.rect(i * s + 6, j * s + 6, s - 12, s - 12); x.clip();
         hatch(x, i * s, j * s, s, s, pick(), r, -0.6 + r() * 1.2, 7);
         x.restore();
@@ -195,7 +201,7 @@
         crayonLine(x, [[-10, k * s + (r() - 0.5) * 4], [T + 10, k * s + (r() - 0.5) * 4]], 4, '#555', r);
       }
     } else if (style === 'waves') {
-      const rows = Math.round(6 + density * 10), per = 3, amp = T / rows * 0.32;
+      const rows = Math.round(4 + density * 14), per = 3, amp = Math.min(34, T / rows * 0.32);
       for (let k = 0; k < rows; k++) {
         const y0 = (k + 0.5) * T / rows, col = cols[k % cols.length], ph = r() * Math.PI * 2, pts = [];
         for (let px = -30; px <= T + 30; px += 6) pts.push([px, y0 + Math.sin(px / T * Math.PI * 2 * per + ph) * amp + (r() - 0.5) * 2]);
@@ -216,7 +222,8 @@
           poly = clipHalf(poly, nx, ny, c0);
         }));
         if (poly.length < 3) return;
-        const tone = shade(p.col, (r() - 0.5) * 0.25);
+        // When it is calm, most tiles are only a breath of their colour, so the few full ones stand out.
+        const full = r() < 0.12 + density * 1.8, tone = full ? shade(p.col, (r() - 0.5) * 0.25) : pale(p.col, bg);
         wrap(T, (dx, dy) => {
           x.save(); x.translate(dx, dy); x.beginPath(); poly.forEach(([px, py], k) => (k ? x.lineTo(px, py) : x.moveTo(px, py))); x.closePath();
           x.fillStyle = tone; x.globalAlpha = 0.55; x.fill(); x.globalAlpha = 1; x.clip();
@@ -271,6 +278,9 @@
     }
     return out;
   }
+
+  // A colour faded almost into the background.
+  const pale = (col, bg) => { const b = rgb(bg); return hex(rgb(col).map((v, i) => b[i] + (v - b[i]) * 0.14)); };
 
   // Lighter (amount > 0) or darker (amount < 0) version of a hex colour.
   const shade = (col, amt) => hex(rgb(col).map((v) => Math.max(0, Math.min(255, amt > 0 ? v + (255 - v) * amt : v * (1 + amt)))));
@@ -335,8 +345,8 @@
   function mount(main, h, toast, opts = {}) {
     const sources = opts.sources && opts.sources.length ? opts.sources : SAMPLES.map(([id, label]) => ({ id, label, src: `/img/${id}.jpg` }));
     const st = {
-      kind: 'palette', style: 'stripes', density: 0.5, seed: 11, repeatCm: 40,
-      zoom: 1, cx: 50, cy: 50, lift: 30, gap: 25, ink: '', bg: '#fbf8f1', wCm: 60, hCm: 90, dpi: 300,
+      kind: 'palette', style: 'terrazzo', density: CALM, seed: 11, repeatCm: 40,
+      zoom: 1, cx: 50, cy: 50, lift: 45, gap: CALM_GAP, ink: '', bg: '#fbf8f1', wCm: 60, hCm: 90, dpi: 300,
       img: null, name: '', paper: [250, 248, 244], palette: [], on: [],
     };
     let tile = null, motifKey = '', motif = null;
@@ -389,7 +399,7 @@
       st.img = im; st.name = name; st.zoom = 1; st.cx = 50; st.cy = 50;
       st.paper = paperColour(im);
       st.palette = extractPalette(im, st.paper);
-      st.on = st.palette.map(() => true);
+      st.on = startColours(st.palette, st.bg);
       motifKey = '';
       buildControls(); draw();
     }
@@ -518,10 +528,15 @@
 
   function render(main, h, ...nodes) { main.replaceChildren(...nodes.flat(Infinity)); window.scrollTo(0, 0); }
 
-  // For the homepage's small studio: a drawing's pattern with the studio's starting settings.
-  function sample(img, style) {
-    const colours = extractPalette(img, paperColour(img)).map(hex);
-    return { tile: paletteTile(style, colours, '#fbf8f1', 11, 0.5), colours };
+  // For the homepage's studio: a drawing's pattern with the studio's starting settings.
+  // style is one of the patterns made from the colours, or a repeat of the drawing itself (such as 'toss').
+  function sample(img, style, seed = 11) {
+    const paper = paperColour(img), palette = extractPalette(img, paper), bg = '#fbf8f1';
+    const on = startColours(palette, bg), colours = palette.filter((_, i) => on[i]).map(hex);
+    const tile = PRINT_STYLES.some(([id]) => id === style)
+      ? printTile(style, makeMotif(img, paper, { zoom: 1, cx: 50, cy: 50, lift: 45, ink: '' }), bg, CALM_GAP, seed)
+      : paletteTile(style, colours, bg, seed, CALM);
+    return { tile, colours };
   }
 
   window.CrayonPremium = { mount, sample, _test: { paletteTile, printTile, makeMotif, extractPalette, paperColour } };

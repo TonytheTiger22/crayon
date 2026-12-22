@@ -3,9 +3,11 @@
 Landing page and waitlist for Crayons on the Wall, deployed as a Cloudflare Worker with static assets.
 
 - `public/` – the site: `index.html`, `about.html`, `faq.html`, `contact.html` (form posts to `/api/contact`, see `src/contact.js`), `privacy.html` (served at /privacy), `terms.html`, `404.html`, `footer.css` (the shared footer, header social icons and cookie notice), `notice.js` (the cookie notice), favicon, self-hosted fonts
+- The homepage opens on a working Pattern studio (`#studio` in `index.html`). It runs `app/patterns.js` in the browser and shows the chosen pattern on every element with class `pat`, and the drawing on the posters and cards; a visitor's own picture is never uploaded
 - `public/i18n.js` and `public/i18n/*.json` – the language button in the header and the translations (Spanish, French, German, Dutch, Polish, isiXhosa), keyed by the English text; when an English text on a public page changes, update its key in each file. The legal pages' main text, `/app/` and the emails are English only
 - `public/llms.txt` – a plain-text guide to the main pages for AI tools; update it when pages, plans or prices change
 - `public/app/` – the archive dashboard at /app/ (plain JavaScript, no third-party code); `print.js` makes print-ready PDFs in the browser: posters (A4–A2, US Letter–18×24 in, or split across home-printer sheets) and storybooks (fold-and-staple booklet or one drawing per page)
+- `public/app/keepsakes.js` – the Make page (`/app/#/make/poster`, `/card`, `/tags`, `/notebook`, `/scarf`): turns a drawing into a clean flat shape (`cleanShape`), or takes the paper away from fine line drawings (`liftPaper`), and lays it out as a poster, folded card, gift tags, notebook cover (PDF) or scarf design (PNG). `CrayonKeepsakes.art(img, px)` gives other pages the best version on a see-through canvas. Runs in the browser; uses `print.js` and `patterns.js`
 - `src/worker.js` – serves `public/`, handles `POST /api/join` (waitlist) and routes `/api/*` to the archive API
 - `src/api.js`, `src/auth.js`, `src/catalogue.js` – archive API: email-code sign-in, sessions, folders, events, drawings, export, account deletion
 - `src/family.js` – family sharing: the owner invites people by email (Settings → Family sharing); they sign in with their own email and see and add to the owner's collection
