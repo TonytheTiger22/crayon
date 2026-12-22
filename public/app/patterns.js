@@ -7,7 +7,7 @@
 
 (() => {
   const SAMPLES = [
-    ['rainbow', 'Rainbow'], ['scales', 'Scales'], ['squares', 'Squares'], ['gold-print', 'Gold print'],
+    ['heart', 'Heart'], ['scales', 'Scales'], ['squares', 'Squares'], ['gold-print', 'Gold print'],
     ['ghost', 'Ghost'], ['xmas-tree-paint', 'Painted tree'], ['xmas-colouring', 'Christmas colouring'], ['nativity-clean', 'Nativity'],
   ];
 
