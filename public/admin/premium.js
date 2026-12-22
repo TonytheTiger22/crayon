@@ -236,12 +236,23 @@
         }
         if (!ok) continue;
         placed.push([cx, cy, rad]);
-        const m = 5 + Math.floor(r() * 3), a0 = r() * Math.PI * 2, poly = [], col = few[Math.floor(r() * few.length)];
+        const m = 5 + Math.floor(r() * 3), a0 = r() * Math.PI * 2, poly = [], col = shade(few[Math.floor(r() * few.length)], (r() - 0.5) * 0.18);
         for (let k = 0; k < m; k++) { const a = a0 + (k + (r() - 0.5) * 0.5) / m * Math.PI * 2, rr2 = rad * (0.65 + r() * 0.35); poly.push([cx + Math.cos(a) * rr2, cy + Math.sin(a) * rr2 * (0.65 + r() * 0.35)]); }
         wrap(T, (dx, dy) => {
           if (cx + dx < -100 || cx + dx > T + 100 || cy + dy < -100 || cy + dy > T + 100) return;
-          x.beginPath(); poly.forEach(([px, py], k) => (k ? x.lineTo(px + dx, py + dy) : x.moveTo(px + dx, py + dy))); x.closePath();
-          x.fillStyle = col; x.globalAlpha = 0.9; x.fill(); x.globalAlpha = 1;
+          // Depth: a soft shadow below, light from the top left, and a bright rim on the lit edge.
+          const path = () => { x.beginPath(); poly.forEach(([px, py], k) => (k ? x.lineTo(px + dx, py + dy) : x.moveTo(px + dx, py + dy))); x.closePath(); };
+          x.save(); path();
+          x.shadowColor = 'rgba(40,28,20,0.28)'; x.shadowBlur = Math.max(2, rad * 0.35); x.shadowOffsetX = rad * 0.08 + 1; x.shadowOffsetY = rad * 0.14 + 1.5;
+          x.fillStyle = col; x.fill(); x.restore();
+          if (rad > 4) {
+            const g = x.createLinearGradient(cx + dx - rad, cy + dy - rad, cx + dx + rad, cy + dy + rad);
+            g.addColorStop(0, shade(col, 0.32)); g.addColorStop(0.5, col); g.addColorStop(1, shade(col, -0.28));
+            x.save(); path(); x.fillStyle = g; x.fill(); x.clip();
+            x.strokeStyle = 'rgba(255,255,255,0.45)'; x.lineWidth = Math.max(1, rad * 0.08);
+            x.translate(rad * 0.04, rad * 0.06); path(); x.stroke(); // the lit rim shows along the top and left only
+            x.restore();
+          }
         });
       }
     }
