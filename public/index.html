@@ -235,6 +235,26 @@ nav a{white-space:nowrap}
 .pt-cols .dots i:first-child{margin-left:0}
 @media(max-width:860px){.stage .pt{position:relative;height:clamp(420px,72vw,560px)}}
 @media(max-width:520px){.pt-roll{width:80%}.pt-art{width:42%}.pt-cols{left:0}}
+/* small working Pattern studio */
+.feat .st{display:block;margin-top:clamp(48px,6vw,80px)}
+.feat .st-in{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);background:#fff;border-radius:20px;overflow:hidden}
+.st-bar{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 22px;border-bottom:1px solid var(--line);font-weight:700}
+.st-bar a{font-size:15px;font-weight:500;color:var(--violet)}
+.st-ctl{padding:22px}
+.st-ctl h3{font-size:15px;margin:22px 0 10px}
+.st-ctl h3:first-child{margin-top:0}
+.st-th{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.st button{font:500 15px Roboto,system-ui,sans-serif;color:var(--ink);background:#fff;border:1px solid var(--line-2);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+.st .st-th button{padding:0;aspect-ratio:1;overflow:hidden}
+.st-th img{display:block;width:100%;height:100%;object-fit:cover}
+.st-th button[aria-pressed=true]{border-color:var(--coral);box-shadow:0 0 0 2px var(--coral)}
+.st-sty{display:flex;flex-wrap:wrap;gap:8px}
+.st-sty button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.st-dots{display:flex;flex-wrap:wrap;gap:8px;min-height:28px}
+.st-dots i{width:28px;height:28px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line-2)}
+.st-view{position:relative;min-height:440px;border-left:1px solid var(--line);background:#fbf8f1 url(img/pattern-terrazzo.webp) 0 0/360px}
+.st-view canvas{position:absolute;inset:0;width:100%;height:100%}
+@media(max-width:860px){.feat .st-in{grid-template-columns:minmax(0,1fr)}.st-view{grid-row:2;min-height:300px;border-left:0;border-bottom:1px solid var(--line)}.st-ctl{padding:18px}}
 .xmas-art{position:relative;padding:0 8% 26% 0}
 .xmas-art img{display:block;height:auto;background:#fff;box-shadow:0 2px 4px rgba(43,26,63,.08),0 28px 56px -24px rgba(43,26,63,.45)}
 .xmas-art .xp{width:100%;border-radius:4px;transform:rotate(-1.5deg)}
@@ -349,6 +369,18 @@ nav a{white-space:nowrap}
       <a class="btn go" href="/app/#/patterns">Make a pattern</a>
     </div>
   </div>
+  <div class="wrap st"><div class="st-in shadow" id="studio" role="group" aria-label="Pattern studio">
+    <div class="st-bar"><span>Pattern studio</span><a href="/app/#/patterns">Use your own drawing</a></div>
+    <div class="st-ctl">
+      <h3>1. Pick a drawing</h3>
+      <div class="st-th"><button type="button" data-d="heart" aria-pressed="true" aria-label="Heart"><img src="img/heart.jpg" loading="lazy" alt=""></button><button type="button" data-d="scales" aria-pressed="false" aria-label="Scales"><img src="img/scales.jpg" loading="lazy" alt=""></button><button type="button" data-d="squares" aria-pressed="false" aria-label="Squares"><img src="img/squares.jpg" loading="lazy" alt=""></button><button type="button" data-d="xmas-tree-paint" aria-pressed="false" aria-label="Painted tree"><img src="img/xmas-tree-paint.jpg" loading="lazy" alt=""></button></div>
+      <h3>2. Pick a pattern</h3>
+      <div class="st-sty"><button type="button" data-s="terrazzo" aria-pressed="true">Terrazzo</button><button type="button" data-s="mosaic" aria-pressed="false">Mosaic</button><button type="button" data-s="stripes" aria-pressed="false">Crayon stripes</button><button type="button" data-s="check" aria-pressed="false">Gingham check</button><button type="button" data-s="confetti" aria-pressed="false">Confetti dabs</button><button type="button" data-s="patchwork" aria-pressed="false">Patchwork</button><button type="button" data-s="waves" aria-pressed="false">Scribble waves</button></div>
+      <h3>Colours from the drawing</h3>
+      <div class="st-dots" aria-hidden="true"><i style="background:#250890"></i><i style="background:#ffca00"></i><i style="background:#140d2f"></i><i style="background:#f25c6f"></i><i style="background:#0f9f99"></i><i style="background:#ed2a14"></i><i style="background:#f5edab"></i></div>
+    </div>
+    <div class="st-view" role="img" aria-label="Pattern preview"><canvas hidden></canvas></div>
+  </div></div>
 </section>
 
 <section class="world" id="world" hidden>
@@ -418,6 +450,34 @@ nav a{white-space:nowrap}
   const rot=document.getElementById('rot');
   if(rot&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     let i=0;setInterval(()=>{i=(i+1)%words.length;rot.textContent=cotwI18n.t(words[i])},2200);
+  }
+  // Small Pattern studio: the real one's code (app/patterns.js), loaded when the section is near the screen.
+  const studio=document.getElementById('studio');
+  {
+    const view=studio.querySelector('.st-view'),cv=view.querySelector('canvas'),dots=studio.querySelector('.st-dots');
+    const on=k=>studio.querySelector(`[data-${k}][aria-pressed=true]`),made={};let code,now=null,run=0;
+    const lib=()=>code||=new Promise((ok,no)=>{const s=document.createElement('script');s.src='/app/patterns.js';s.onload=ok;s.onerror=()=>{code=null;no()};document.head.appendChild(s)});
+    const paint=()=>{
+      if(!now)return;const r=Math.min(devicePixelRatio||1,2),t=360*r;
+      cv.width=view.clientWidth*r;cv.height=view.clientHeight*r;cv.hidden=false;
+      const x=cv.getContext('2d');for(let a=0;a<cv.height;a+=t)for(let b=0;b<cv.width;b+=t)x.drawImage(now,b,a,t,t);
+    };
+    const make=async()=>{
+      const mine=++run,b=on('d'),im=b.querySelector('img'),style=on('s').dataset.s,key=b.dataset.d+style;
+      try{im.loading='eager';await Promise.all([lib(),im.decode()])}catch{return}
+      if(mine!==run)return;
+      const p=made[key]||=CrayonPremium.sample(im,style);
+      now=p.tile;paint();
+      dots.replaceChildren(...p.colours.map(c=>{const i=document.createElement('i');i.style.background=c;return i}));
+    };
+    studio.addEventListener('click',e=>{
+      const b=e.target.closest('button');if(!b)return;
+      for(const o of b.parentElement.children)o.setAttribute('aria-pressed',String(o===b));
+      make();
+    });
+    new ResizeObserver(paint).observe(view);
+    const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){io.disconnect();lib().catch(()=>{})}},{rootMargin:'400px'});
+    io.observe(studio);
   }
   // Visitor globe: load its scripts only when the section is near the screen.
   const world=document.getElementById('world');
