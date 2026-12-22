@@ -311,7 +311,7 @@
       ctx.fillStyle = on.find((c) => lum(rgb(c)) < 140) || '#2b1a3f'; ctx.fillRect(0, 0, strip, hh);
       if (s.label.trim()) {
         const lw = w * 0.6, lh = hh * 0.12, lx = strip + (w - strip - lw) / 2, ly = hh * (s.design === 'shape' ? 0.83 : 0.4);
-        ctx.fillStyle = '#fff'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(lx, ly, lw, lh, 2.5); else ctx.rect(lx, ly, lw, lh); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(lx, ly, lw, lh, 2.5); else ctx.rect(lx, ly, lw, lh); ctx.fill(); ctx.strokeStyle = '#2b1a3f'; ctx.lineWidth = 0.35; ctx.stroke();
         words(ctx, k, s.label, { x: lx + 3, y: ly, w: lw - 6, h: lh }, 18 * w / 148, s, INK, s.lettering === 'modern' ? 700 : 0);
       }
     } };
