@@ -1,9 +1,10 @@
 # Crayons on the Wall
 
-> A private online home for children's drawings. Parents photograph their kids' artwork, keep it in one collection, share it with invited family, and turn the best pieces into posters and storybooks to print at home.
+> Turns children's drawings into patterns for wallpaper, wrapping paper and fabric, and keeps every drawing in one private online collection. Parents photograph their kids' artwork, pick a pattern made from its colours, download a print-ready file, share the collection with invited family, and print posters and storybooks at home.
 
 - Works in the browser on a phone, tablet or computer. There is no app to install.
-- The free plan keeps up to 20 drawings and includes family sharing. No card is needed.
+- The Pattern studio can be tried on the homepage with your own drawing, without an account; the picture is not uploaded. Print-ready files need a free account.
+- The free plan keeps up to 20 drawings and includes the Pattern studio and family sharing. No card is needed.
 - Coming soon, not available yet: the Plus plan (unlimited drawings, voice notes, illustrated bedtime stories) and printed hardcover books.
 - Collections are never public. There are no ads, data is never sold, and drawings are never used to train AI.
 - Drawings and account data are stored in the European Union. Everything can be downloaded or deleted at any time.
@@ -11,8 +12,8 @@
 
 ## Main pages
 
-- [Home](https://crayonsonthewall.com/): What the service does and who it is for
-- [How it works](https://crayonsonthewall.com/#how): Snap a drawing, keep it, make it a pattern
+- [Home](https://crayonsonthewall.com/): What the service does, with a working Pattern studio at the top
+- [How it works](https://crayonsonthewall.com/#how): Snap a drawing, find its colours, pick a pattern
 - [Pricing](https://crayonsonthewall.com/#pricing): The free plan, and what is planned for Plus
 - [Posters and storybooks](https://crayonsonthewall.com/#christmas): Gifts to make from a drawing and print at home
 - [About](https://crayonsonthewall.com/about): Why Crayons on the Wall was started

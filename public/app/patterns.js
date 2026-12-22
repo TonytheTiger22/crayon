@@ -518,10 +518,14 @@
 
   function render(main, h, ...nodes) { main.replaceChildren(...nodes.flat(Infinity)); window.scrollTo(0, 0); }
 
-  // For the homepage's small studio: a drawing's pattern with the studio's starting settings.
-  function sample(img, style) {
-    const colours = extractPalette(img, paperColour(img)).map(hex);
-    return { tile: paletteTile(style, colours, '#fbf8f1', 11, 0.5), colours };
+  // For the homepage's studio: a drawing's pattern with the studio's starting settings.
+  // style is one of the patterns made from the colours, or a repeat of the drawing itself (such as 'toss').
+  function sample(img, style, seed = 11) {
+    const paper = paperColour(img), colours = extractPalette(img, paper).map(hex), bg = '#fbf8f1';
+    const tile = PRINT_STYLES.some(([id]) => id === style)
+      ? printTile(style, makeMotif(img, paper, { zoom: 1, cx: 50, cy: 50, lift: 45, ink: '' }), bg, 25, seed)
+      : paletteTile(style, colours, bg, seed, 0.5);
+    return { tile, colours };
   }
 
   window.CrayonPremium = { mount, sample, _test: { paletteTile, printTile, makeMotif, extractPalette, paperColour } };
